@@ -114,11 +114,11 @@
               <label class="field-label" for="battleCategorySelect">詞庫範圍</label>
               <select id="battleCategorySelect" class="select-input">
                 <option value="all">全詞庫隨機（2k–15k 全部收錄單字）</option>
+                <option value="lvl-1">Level 1 · B1（2,000–4,000 基礎精準）</option>
+                <option value="lvl-2">Level 2 · B2（4,000–6,000 職場分析）</option>
                 <option value="lvl-3">Level 3 · C1（6,000–8,000 核心高頻）</option>
                 <option value="lvl-4">Level 4 · C1+（8,000–10,000 進階論述）</option>
                 <option value="lvl-5">Level 5 · C2（10,000–12,000 母語核心）</option>
-                <option value="lvl-1">Level 1 · B1（2,000–4,000 基礎精準）</option>
-                <option value="lvl-2">Level 2 · B2（4,000–6,000 職場分析）</option>
                 <option value="lvl-6">Level 6 · Native+（12,000–15,000+ 修辭）</option>
                 <option value="bookmarks">我的收藏（精選單字）</option>
                 <option value="mistakes">我的錯題本（弱項決戰）</option>
@@ -329,11 +329,12 @@
                 <span class="body-muted" id="chapterSelectedStat"></span>
               </div>
               <div class="scroll-chips" id="chapterLevelChips">
-                <button class="chip active" data-clevel="lvl-5" type="button">L5 C2 (10k–12k)</button>
-                <button class="chip" data-clevel="lvl-4" type="button">L4 C1+ (8k–10k)</button>
-                <button class="chip" data-clevel="lvl-3" type="button">L3 C1 (6k–8k)</button>
+                <button class="chip active" data-clevel="all" type="button">全部（L1–L6）</button>
                 <button class="chip" data-clevel="lvl-1" type="button">L1 B1 (2k–4k)</button>
                 <button class="chip" data-clevel="lvl-2" type="button">L2 B2 (4k–6k)</button>
+                <button class="chip" data-clevel="lvl-3" type="button">L3 C1 (6k–8k)</button>
+                <button class="chip" data-clevel="lvl-4" type="button">L4 C1+ (8k–10k)</button>
+                <button class="chip" data-clevel="lvl-5" type="button">L5 C2 (10k–12k)</button>
                 <button class="chip" data-clevel="lvl-6" type="button">L6 Native+ (12k+)</button>
               </div>
             </div>
@@ -412,11 +413,11 @@
               <label class="field-label" for="quizLevelSelect">測驗詞庫範圍</label>
               <select id="quizLevelSelect" class="select-input">
                 <option value="all">全詞庫綜合隨機（2k–15k）</option>
+                <option value="lvl-1">Level 1 · B1（2,000–4,000）</option>
+                <option value="lvl-2">Level 2 · B2（4,000–6,000）</option>
                 <option value="lvl-3">Level 3 · C1（6,000–8,000）</option>
                 <option value="lvl-4">Level 4 · C1+（8,000–10,000）</option>
                 <option value="lvl-5">Level 5 · C2（10,000–12,000）</option>
-                <option value="lvl-1">Level 1 · B1（2,000–4,000）</option>
-                <option value="lvl-2">Level 2 · B2（4,000–6,000）</option>
                 <option value="lvl-6">Level 6 · Native+（12,000–15,000+）</option>
                 <option value="bookmarks">我的收藏（精選單字）</option>
                 <option value="mistakes">我的錯題本（弱項清零）</option>

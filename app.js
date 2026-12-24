@@ -170,7 +170,7 @@
     vocabSearch: '',
     vocabMask: false,
     vocabPageSize: 36,
-    chapterLevel: 'lvl-5',
+    chapterLevel: 'all',
     activeChapterId: null,
     bookmarkLevel: 'all',
     mistakeLevel: 'all',
@@ -1507,8 +1507,12 @@
     }
   }
 
+  function parseChapterOrder(code) {
+    const parts = String(code || '0.0').split('.').map((n) => parseInt(n, 10) || 0);
+    return (parts[0] || 0) * 10000 + (parts[1] || 0);
+  }
+
   function renderChaptersView() {
-    const lvl = LEVELS.find((l) => l.id === state.chapterLevel) || LEVELS[0];
     const box = $('chapterListContainer');
     const detailHeader = $('chapterDetailHeader');
 
@@ -1528,17 +1532,66 @@
     }
 
     detailHeader.classList.add('hidden');
-    if (!lvl) return;
-    $('chapterSelectedStat').textContent = `共 ${lvl.chapters.length} 章 · ${(WORDS_BY_LEVEL[lvl.id] || []).length} 字`;
-    box.innerHTML = lvl.chapters.map((ch) => `
-      <div class="chapter-card" data-open-ch="${escapeHtml(ch.id)}">
-        <div>
-          <div style="font-weight:700; font-size:14.5px;">Chapter ${escapeHtml(ch.code)} · ${escapeHtml(ch.title)}</div>
-          <div class="body-muted" style="font-size:12px;">${escapeHtml(ch.subtitle || ch.description || '')}</div>
+    const orderedLevels = ['lvl-1', 'lvl-2', 'lvl-3', 'lvl-4', 'lvl-5', 'lvl-6']
+      .map((id) => LEVELS.find((l) => l.id === id))
+      .filter(Boolean);
+
+    if (state.chapterLevel === 'all') {
+      $('chapterSelectedStat').textContent = `共 6 個等級 · ${CHAPTER_MAP.size} 章 · ${ALL_WORDS.length} 字`;
+      box.innerHTML = orderedLevels.map((lvl) => {
+        const chs = (lvl.chapters || []).slice().sort((a, b) => parseChapterOrder(a.code) - parseChapterOrder(b.code));
+        const wordTotal = (WORDS_BY_LEVEL[lvl.id] || []).length;
+        return `
+          <details class="level-accordion surface-card" ${lvl.id === 'lvl-1' ? 'open' : ''}>
+            <summary class="level-accordion-head">
+              <div>
+                <div class="row-wrap" style="gap:6px; align-items:center;">
+                  <span class="badge badge-accent">${escapeHtml(lvl.code)} · ${escapeHtml(lvl.cefr)}</span>
+                  <strong style="font-size:15px;">${escapeHtml(lvl.title)}</strong>
+                </div>
+                <div class="body-muted" style="font-size:12px; margin-top:3px;">${escapeHtml(lvl.range)} · 共 ${chs.length} 章 · ${wordTotal} 字</div>
+              </div>
+              <span class="level-chevron" aria-hidden="true">▾</span>
+            </summary>
+            <div class="stack-xs" style="margin-top:10px;">
+              ${chs.map((ch) => `
+                <div class="chapter-card" data-open-ch="${escapeHtml(ch.id)}">
+                  <div style="min-width:0;">
+                    <div style="font-weight:700; font-size:14px;">Ch ${escapeHtml(ch.code)} · ${escapeHtml(ch.title)}</div>
+                    <div class="body-muted" style="font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(ch.subtitle || ch.description || '')}</div>
+                  </div>
+                  <span class="badge" style="flex-shrink:0;">${(ch.words || []).length} 字</span>
+                </div>
+              `).join('')}
+            </div>
+          </details>
+        `;
+      }).join('');
+    } else {
+      const lvl = orderedLevels.find((l) => l.id === state.chapterLevel) || orderedLevels[0];
+      if (!lvl) return;
+      const chs = (lvl.chapters || []).slice().sort((a, b) => parseChapterOrder(a.code) - parseChapterOrder(b.code));
+      const wordTotal = (WORDS_BY_LEVEL[lvl.id] || []).length;
+      $('chapterSelectedStat').textContent = `${lvl.code} (${lvl.cefr}) · 共 ${chs.length} 章 · ${wordTotal} 字`;
+      box.innerHTML = `
+        <div class="surface-card stack-xs" style="padding:12px 14px;">
+          <div class="row-between">
+            <strong>${escapeHtml(lvl.code)} · ${escapeHtml(lvl.cefr)} ${escapeHtml(lvl.title)}</strong>
+            <span class="badge badge-accent">${escapeHtml(lvl.range)}</span>
+          </div>
+          <p class="body-muted" style="margin:0; font-size:12.5px;">${escapeHtml(lvl.description || '')}</p>
         </div>
-        <span class="badge">${(ch.words || []).length} 字</span>
-      </div>
-    `).join('');
+        ${chs.map((ch) => `
+          <div class="chapter-card" data-open-ch="${escapeHtml(ch.id)}">
+            <div style="min-width:0;">
+              <div style="font-weight:700; font-size:14.5px;">Chapter ${escapeHtml(ch.code)} · ${escapeHtml(ch.title)}</div>
+              <div class="body-muted" style="font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(ch.subtitle || ch.description || '')}</div>
+            </div>
+            <span class="badge" style="flex-shrink:0;">${(ch.words || []).length} 字</span>
+          </div>
+        `).join('')}
+      `;
+    }
 
     box.querySelectorAll('[data-open-ch]').forEach((card) => {
       card.addEventListener('click', () => {
