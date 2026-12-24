@@ -1,0 +1,18 @@
+{
+  "name": "Lexicon 12K Arena｜高階英文單字對戰與精進",
+  "short_name": "Lexicon Arena",
+  "description": "4,696+ 母語級英文單字庫（2k–15k）、好友即時 1v1 對戰、自主測驗、錯題本、收藏與雲端戰績同步 PWA。",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F5F2EB",
+  "theme_color": "#1E354D",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
