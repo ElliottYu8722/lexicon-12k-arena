@@ -1,4 +1,4 @@
-const CACHE_NAME = 'lexicon-arena-v2';
+const CACHE_NAME = 'lexicon-arena-v3';
 const ASSETS = [
   './',
   './index.html',
