@@ -17,20 +17,25 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
+  <!-- Hand-drawn Theme Backdrop Art Layer -->
+  <div id="themeArtLayer" class="theme-art-layer" aria-hidden="true"></div>
+
   <div class="app-shell">
     <!-- ==================== TOPBAR ==================== -->
     <header class="topbar">
       <div class="brand">
         <div class="brand-seal" aria-hidden="true">Lx</div>
-        <div>
+        <div style="min-width:0;">
           <h1 class="brand-title">Lexicon 12K Arena</h1>
           <p class="brand-sub" id="brandSubText">2k–15k 母語級單字對戰與研習</p>
         </div>
       </div>
       <div class="topbar-actions">
-        <button id="themeToggleBtn" class="icon-chip" type="button" aria-label="切換亮色或暗色模式" title="切換亮暗模式">
-          <svg id="themeIconSun" class="svg-icon hidden" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
-          <svg id="themeIconMoon" class="svg-icon" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        <button id="themeStudioBtn" class="icon-chip theme-chip" type="button" aria-label="切換手繪主題" title="切換主題風格">
+          <span id="themeChipIcon" class="theme-chip-icon" aria-hidden="true">
+            <svg class="svg-icon" viewBox="0 0 24 24"><circle cx="13.5" cy="6.5" r="1.5"/><circle cx="17.5" cy="10.5" r="1.5"/><circle cx="8.5" cy="7.5" r="1.5"/><circle cx="6.5" cy="12.5" r="1.5"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.93 0 1.5-.67 1.5-1.5 0-.39-.15-.74-.39-1.01-.23-.26-.38-.61-.38-.99 0-.83.67-1.5 1.5-1.5H16c3.31 0 6-2.69 6-6 0-4.96-4.49-9-10-9z"/></svg>
+          </span>
+          <span id="themeChipName">主題</span>
         </button>
         <button id="userProfileBtn" class="icon-chip user-pill" type="button" title="個人設定與專屬代碼">
           <span id="cloudStatusDot" class="status-dot" title="雲端連線狀態"></span>
@@ -47,124 +52,150 @@
       <!-- ==================== TAB 1: BATTLE (對戰專區) ==================== -->
       <section id="view-battle" class="view active" aria-label="對戰專區">
         <div id="battle-setup" class="stack-md">
-          <div class="hero-card">
-            <div class="eyebrow">ARENA · 1V1 &amp; SOLO PRACTICE</div>
-            <h2>母語級單字限時對戰</h2>
-            <p>自訂題數、作答秒數、詞頻範圍與題型，直接向好友發起即時 1v1 對決，或選擇 AI 對手進行高壓特訓。全程不揭露詞性、考完統一公佈完整詳解。</p>
+          <div class="page-head">
+            <div>
+              <h2 class="section-title">單字對戰</h2>
+              <p class="body-muted">限時搶答・全程不揭露詞性・考完統一詳解</p>
+            </div>
+            <span class="badge badge-accent">1V1 / AI</span>
           </div>
 
-          <div class="surface-card stack-md">
-            <div>
-              <label class="field-label">對戰模式</label>
-              <div class="seg-group seg-group-2" id="battleModeGroup">
-                <button class="seg-btn active" data-bmode="pvp" type="button">
-                  好友即時對戰
-                  <small>連線邀請好友 PK</small>
-                </button>
-                <button class="seg-btn" data-bmode="ai" type="button">
-                  單人模擬對戰
-                  <small>自主特訓對決</small>
-                </button>
+          <div class="seg-group seg-group-2" id="battleModeGroup">
+            <button class="seg-btn active" data-bmode="pvp" type="button">
+              好友即時對戰
+              <small>連線邀請好友 PK</small>
+            </button>
+            <button class="seg-btn" data-bmode="ai" type="button">
+              單人模擬對戰
+              <small>自主特訓對決</small>
+            </button>
+          </div>
+
+          <!-- Collapsible Battle Rules Drawer (keeps setup uncluttered) -->
+          <details id="battleConfigDrawer" class="surface-card config-drawer">
+            <summary class="config-drawer-head">
+              <div style="min-width:0;">
+                <div class="config-drawer-title">對戰規則與詞庫設定</div>
+                <div id="battleConfigSummary" class="config-summary-tags"></div>
+              </div>
+              <span class="drawer-chevron" aria-hidden="true">
+                <svg class="svg-icon" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
+              </span>
+            </summary>
+
+            <div class="config-drawer-body stack-md">
+              <div>
+                <label class="field-label" for="battleCategorySelect">詞庫範圍</label>
+                <select id="battleCategorySelect" class="select-input">
+                  <option value="all">全詞庫隨機（2k–15k 全部收錄單字）</option>
+                  <option value="lvl-1">Level 1 · B1（2,000–4,000 基礎精準）</option>
+                  <option value="lvl-2">Level 2 · B2（4,000–6,000 職場分析）</option>
+                  <option value="lvl-3">Level 3 · C1（6,000–8,000 核心高頻）</option>
+                  <option value="lvl-4">Level 4 · C1+（8,000–10,000 進階論述）</option>
+                  <option value="lvl-5">Level 5 · C2（10,000–12,000 母語核心）</option>
+                  <option value="lvl-6">Level 6 · Native+（12,000–15,000+ 修辭）</option>
+                  <option value="bookmarks">我的收藏（精選單字）</option>
+                  <option value="mistakes">我的錯題本（弱項決戰）</option>
+                </select>
+              </div>
+
+              <div>
+                <label class="field-label">比賽方式</label>
+                <div class="seg-group seg-group-2" id="battleRuleGroup">
+                  <button class="seg-btn active" data-brule="pressure" type="button">
+                    壓力賽模式
+                    <small>越快答越高分</small>
+                  </button>
+                  <button class="seg-btn" data-brule="count_only" type="button">
+                    純題數模式
+                    <small>純比答對題數</small>
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label class="field-label">對戰題型</label>
+                <div class="seg-group" id="battleQTypeGroup">
+                  <button class="seg-btn active" data-bqtype="mcq" type="button">語境選擇<small>4 選 1</small></button>
+                  <button class="seg-btn" data-bqtype="spell" type="button">頭尾拼字<small>看句拼字</small></button>
+                  <button class="seg-btn" data-bqtype="mixed" type="button">綜合混合<small>選擇＋拼字</small></button>
+                </div>
+              </div>
+
+              <div>
+                <label class="field-label">對戰題數</label>
+                <div class="seg-group" id="battleCountGroup">
+                  <button class="seg-btn" data-bcount="5" type="button">5 題<small>快閃</small></button>
+                  <button class="seg-btn active" data-bcount="10" type="button">10 題<small>標準</small></button>
+                  <button class="seg-btn" data-bcount="15" type="button">15 題<small>耐力</small></button>
+                </div>
+              </div>
+
+              <div id="battleTimeSection">
+                <label class="field-label">每題限時</label>
+                <div class="seg-group" id="battleTimeGroup">
+                  <button class="seg-btn" data-btime="15" type="button">15 秒<small>極速</small></button>
+                  <button class="seg-btn active" data-btime="20" type="button">20 秒<small>標準</small></button>
+                  <button class="seg-btn" data-btime="30" type="button">30 秒<small>深度</small></button>
+                  <button class="seg-btn hidden" id="battleTimeUnlimitedBtn" data-btime="0" type="button">不限時<small>計總時</small></button>
+                </div>
               </div>
             </div>
+          </details>
 
+          <!-- AI Difficulty & Action -->
+          <div id="aiActionBox" class="surface-card stack-md hidden">
             <div>
-              <label class="field-label">比賽方式</label>
-              <div class="seg-group seg-group-2" id="battleRuleGroup">
-                <button class="seg-btn active" data-brule="pressure" type="button">
-                  壓力賽模式
-                  <small>限時搶分・越快答越高分</small>
-                </button>
-                <button class="seg-btn" data-brule="count_only" type="button">
-                  純題數模式
-                  <small>純比答對題數・無速度加分</small>
-                </button>
-              </div>
-            </div>
-
-            <div>
-              <label class="field-label">對戰題型</label>
-              <div class="seg-group" id="battleQTypeGroup">
-                <button class="seg-btn active" data-bqtype="mcq" type="button">語境選擇<small>4 選 1 搶答</small></button>
-                <button class="seg-btn" data-bqtype="spell" type="button">頭尾拼字<small>看句拼單字</small></button>
-                <button class="seg-btn" data-bqtype="mixed" type="button">綜合混合<small>選擇＋拼字</small></button>
-              </div>
-            </div>
-
-            <div>
-              <label class="field-label">對戰題數</label>
-              <div class="seg-group" id="battleCountGroup">
-                <button class="seg-btn" data-bcount="5" type="button">5 題<small>快閃暖身</small></button>
-                <button class="seg-btn active" data-bcount="10" type="button">10 題<small>標準對決</small></button>
-                <button class="seg-btn" data-bcount="15" type="button">15 題<small>長程耐力</small></button>
-              </div>
-            </div>
-
-            <div id="battleTimeSection">
-              <label class="field-label">每題限時</label>
-              <div class="seg-group" id="battleTimeGroup">
-                <button class="seg-btn" data-btime="15" type="button">15 秒<small>極速直覺</small></button>
-                <button class="seg-btn active" data-btime="20" type="button">20 秒<small>標準節奏</small></button>
-                <button class="seg-btn" data-btime="30" type="button">30 秒<small>深度判讀</small></button>
-                <button class="seg-btn hidden" id="battleTimeUnlimitedBtn" data-btime="0" type="button">不限時<small>計總時數</small></button>
-              </div>
-            </div>
-
-            <div>
-              <label class="field-label" for="battleCategorySelect">詞庫範圍</label>
-              <select id="battleCategorySelect" class="select-input">
-                <option value="all">全詞庫隨機（2k–15k 全部收錄單字）</option>
-                <option value="lvl-1">Level 1 · B1（2,000–4,000 基礎精準）</option>
-                <option value="lvl-2">Level 2 · B2（4,000–6,000 職場分析）</option>
-                <option value="lvl-3">Level 3 · C1（6,000–8,000 核心高頻）</option>
-                <option value="lvl-4">Level 4 · C1+（8,000–10,000 進階論述）</option>
-                <option value="lvl-5">Level 5 · C2（10,000–12,000 母語核心）</option>
-                <option value="lvl-6">Level 6 · Native+（12,000–15,000+ 修辭）</option>
-                <option value="bookmarks">我的收藏（精選單字）</option>
-                <option value="mistakes">我的錯題本（弱項決戰）</option>
-              </select>
-            </div>
-
-            <!-- AI Difficulty & Action -->
-            <div id="aiActionBox" class="stack-sm hidden">
-              <label class="field-label">模擬對手強度</label>
+              <label class="field-label">選擇 AI 模擬對手強度</label>
               <div class="seg-group" id="aiLevelGroup">
-                <button class="seg-btn" data-ailevel="easy" type="button">B2 穩健<small>命中率約 62%</small></button>
-                <button class="seg-btn active" data-ailevel="medium" type="button">C1 進階<small>命中率約 78%</small></button>
-                <button class="seg-btn" data-ailevel="hard" type="button">C2 母語<small>命中率約 90%</small></button>
+                <button class="seg-btn" data-ailevel="easy" type="button">B2 穩健<small>命中率 62%</small></button>
+                <button class="seg-btn active" data-ailevel="medium" type="button">C1 進階<small>命中率 78%</small></button>
+                <button class="seg-btn" data-ailevel="hard" type="button">C2 母語<small>命中率 90%</small></button>
               </div>
-              <button id="startAiBattleBtn" class="btn btn-primary" type="button">開始單人對戰</button>
             </div>
+            <button id="startAiBattleBtn" class="btn btn-primary" type="button">開始單人對戰</button>
           </div>
 
-          <!-- PvP Friends & Room Card -->
+          <!-- PvP Friends & Room Cards -->
           <div id="pvpActionBox" class="stack-md">
             <div class="surface-card stack-sm">
               <div class="row-between">
-                <div>
-                  <h3 class="card-heading" style="margin:0;">好友名冊</h3>
-                  <p class="body-muted">輸入對方的 6 碼好友代碼即可互加並隨時發起即時對戰</p>
+                <h3 class="card-heading" style="margin:0;">好友名冊</h3>
+                <button id="copyMyCodeQuickBtn" class="btn btn-secondary btn-sm" type="button">複製我的好友碼</button>
+              </div>
+              <details class="inline-drawer">
+                <summary class="inline-drawer-summary">
+                  <span>輸入 6 碼代碼新增好友</span>
+                  <svg class="svg-icon" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
+                </summary>
+                <div class="row-between" style="gap: 8px; margin-top: 8px;">
+                  <input id="addFriendCodeInput" class="text-input code-input" type="text" maxlength="6" placeholder="輸入好友 6 碼代碼" />
+                  <button id="addFriendBtn" class="btn btn-primary" style="width: 100px; flex-shrink: 0;" type="button">加入</button>
                 </div>
-                <button id="copyMyCodeQuickBtn" class="btn btn-secondary btn-sm" type="button">複製好友碼</button>
-              </div>
-              <div class="row-between" style="gap: 8px;">
-                <input id="addFriendCodeInput" class="text-input code-input" type="text" maxlength="6" placeholder="輸入好友 6 碼代碼" />
-                <button id="addFriendBtn" class="btn btn-primary" style="width: 108px; flex-shrink: 0;" type="button">加為好友</button>
-              </div>
+              </details>
               <div id="friendsListContainer" class="stack-xs">
-                <p class="body-muted">尚未新增好友。點擊上方「複製好友碼」傳給朋友，或輸入對方代碼加入。</p>
+                <p class="body-muted">尚未新增好友。複製好友碼傳給朋友，或展開上方欄位加入好友。</p>
               </div>
             </div>
 
-            <div class="surface-card stack-sm">
-              <h3 class="card-heading" style="margin:0;">公開房號對戰</h3>
-              <p class="body-muted">亦可直接建立對戰房間，透過 6 碼房號或連結邀請尚未加好友的對手。</p>
-              <button id="createRoomBtn" class="btn btn-outline" type="button">建立對戰房間</button>
-              <div class="row-between" style="gap: 8px;">
-                <input id="joinRoomInput" class="text-input code-input" type="text" inputmode="numeric" maxlength="6" placeholder="輸入 6 位數字房號" />
-                <button id="joinRoomBtn" class="btn btn-secondary" style="width: 108px; flex-shrink: 0;" type="button">加入房間</button>
+            <details class="surface-card config-drawer">
+              <summary class="config-drawer-head">
+                <div>
+                  <div class="config-drawer-title">公開房號對戰</div>
+                  <div class="body-muted" style="font-size:12px;">建立 6 碼房號或輸入房號加入對戰</div>
+                </div>
+                <span class="drawer-chevron" aria-hidden="true">
+                  <svg class="svg-icon" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
+                </span>
+              </summary>
+              <div class="config-drawer-body stack-sm">
+                <button id="createRoomBtn" class="btn btn-outline" type="button">建立對戰房間</button>
+                <div class="row-between" style="gap: 8px;">
+                  <input id="joinRoomInput" class="text-input code-input" type="text" inputmode="numeric" maxlength="6" placeholder="輸入 6 位數字房號" />
+                  <button id="joinRoomBtn" class="btn btn-secondary" style="width: 100px; flex-shrink: 0;" type="button">加入</button>
+                </div>
               </div>
-            </div>
+            </details>
           </div>
         </div>
 
@@ -275,44 +306,59 @@
       <!-- ==================== TAB 2: STUDY (學習專區) ==================== -->
       <section id="view-study" class="view" aria-label="學習專區">
         <div class="stack-md">
-          <div class="row-between">
+          <div class="page-head">
             <div>
               <h2 class="section-title">自主研習</h2>
-              <p class="body-muted">分級單字庫、主題章節、我的收藏與錯題本</p>
+              <p class="body-muted" id="vocabMasteredStat">已熟記 0 / 0</p>
             </div>
-            <button id="accentToggleBtn" class="icon-chip" type="button" title="切換美式或英式發音">
-              <svg class="svg-icon" viewBox="0 0 24 24"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
-              <span id="accentLabel">US</span>
-            </button>
+            <div class="study-quick-tools">
+              <button id="accentToggleBtn" class="icon-chip sm-chip" type="button" title="切換美式或英式發音">
+                <svg class="svg-icon" viewBox="0 0 24 24"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+                <span id="accentLabel">US</span>
+              </button>
+              <button id="toggleMaskBtn" class="icon-chip sm-chip" type="button" title="遮蔽或顯示中文釋義">
+                <svg class="svg-icon" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                <span id="maskBtnLabel">遮蔽</span>
+              </button>
+              <button id="toggleDensityBtn" class="icon-chip sm-chip" type="button" title="切換卡片精簡或展開模式">
+                <svg class="svg-icon" viewBox="0 0 24 24"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="14" y2="18"/></svg>
+                <span id="densityBtnLabel">精簡</span>
+              </button>
+            </div>
           </div>
 
-          <div class="seg-group" id="studySubTabs" style="grid-template-columns: repeat(4, minmax(0, 1fr));">
+          <div class="seg-group seg-group-4" id="studySubTabs">
             <button class="seg-btn active" data-stab="vocab" type="button">分級單字<small id="vocabCountLabel">載入中</small></button>
             <button class="seg-btn" data-stab="chapters" type="button">主題章節<small id="chapterCountLabel">0 章</small></button>
-            <button class="seg-btn" data-stab="bookmarks" type="button">我的收藏<small id="bookmarkCountLabel">0 字</small></button>
-            <button class="seg-btn" data-stab="mistakes" type="button">錯題本<small id="mistakeCountLabel">0 字</small></button>
+            <button class="seg-btn" data-stab="bookmarks" type="button">收藏<small id="bookmarkCountLabel">0 字</small></button>
+            <button class="seg-btn" data-stab="mistakes" type="button">錯題<small id="mistakeCountLabel">0 字</small></button>
           </div>
 
           <!-- Study Sub-View 1: Graded Vocabulary -->
-          <div id="study-vocab" class="stack-md">
-            <div class="surface-card stack-sm">
-              <div class="row-between">
-                <span class="field-label" style="margin:0;">詞頻等級篩選</span>
-                <span class="body-muted" id="vocabMasteredStat">已熟記 0 / 0</span>
-              </div>
+          <div id="study-vocab" class="stack-sm">
+            <div class="surface-card compact-card stack-sm">
               <div class="scroll-chips" id="vocabLevelChips">
-                <button class="chip active" data-vlevel="all" type="button">全部等級</button>
-                <button class="chip" data-vlevel="lvl-1" type="button">L1 B1 (2k–4k)</button>
-                <button class="chip" data-vlevel="lvl-2" type="button">L2 B2 (4k–6k)</button>
-                <button class="chip" data-vlevel="lvl-3" type="button">L3 C1 (6k–8k)</button>
-                <button class="chip" data-vlevel="lvl-4" type="button">L4 C1+ (8k–10k)</button>
-                <button class="chip" data-vlevel="lvl-5" type="button">L5 C2 (10k–12k)</button>
-                <button class="chip" data-vlevel="lvl-6" type="button">L6 Native+ (12k+)</button>
+                <button class="chip active" data-vlevel="all" type="button">全部</button>
+                <button class="chip" data-vlevel="lvl-1" type="button">L1 B1</button>
+                <button class="chip" data-vlevel="lvl-2" type="button">L2 B2</button>
+                <button class="chip" data-vlevel="lvl-3" type="button">L3 C1</button>
+                <button class="chip" data-vlevel="lvl-4" type="button">L4 C1+</button>
+                <button class="chip" data-vlevel="lvl-5" type="button">L5 C2</button>
+                <button class="chip" data-vlevel="lvl-6" type="button">L6 Native+</button>
                 <button class="chip" data-vlevel="mastered" type="button">已熟記</button>
               </div>
-              <div class="row-between" style="gap:8px;">
-                <input id="vocabSearchInput" class="text-input" type="search" placeholder="搜尋單字、中文釋義、搭配詞或章節…" />
-                <button id="toggleMaskBtn" class="btn btn-secondary btn-sm" style="height:44px; flex-shrink:0;" type="button">遮蔽中文</button>
+              <div class="search-row">
+                <div class="search-input-wrap">
+                  <svg class="svg-icon search-icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                  <input id="vocabSearchInput" class="text-input search-input" type="search" placeholder="搜尋單字、中文、搭配詞或章節…" />
+                  <button id="clearSearchBtn" class="search-clear-btn hidden" type="button" aria-label="清除搜尋">
+                    <svg class="svg-icon" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                  </button>
+                </div>
+              </div>
+              <div class="row-between" style="font-size:12px;">
+                <span class="body-muted" id="vocabFilterStatus">全部等級</span>
+                <span class="body-muted" id="vocabResumeHint">自動記憶閱讀進度</span>
               </div>
             </div>
             <div id="vocabListContainer" class="stack-sm"></div>
@@ -322,23 +368,20 @@
           </div>
 
           <!-- Study Sub-View 2: Chapters -->
-          <div id="study-chapters" class="stack-md hidden">
-            <div class="surface-card stack-sm">
-              <div class="row-between">
-                <span class="field-label" style="margin:0;">選擇等級瀏覽章節</span>
-                <span class="body-muted" id="chapterSelectedStat"></span>
-              </div>
+          <div id="study-chapters" class="stack-sm hidden">
+            <div class="surface-card compact-card stack-sm">
               <div class="scroll-chips" id="chapterLevelChips">
                 <button class="chip active" data-clevel="all" type="button">全部（L1–L6）</button>
-                <button class="chip" data-clevel="lvl-1" type="button">L1 B1 (2k–4k)</button>
-                <button class="chip" data-clevel="lvl-2" type="button">L2 B2 (4k–6k)</button>
-                <button class="chip" data-clevel="lvl-3" type="button">L3 C1 (6k–8k)</button>
-                <button class="chip" data-clevel="lvl-4" type="button">L4 C1+ (8k–10k)</button>
-                <button class="chip" data-clevel="lvl-5" type="button">L5 C2 (10k–12k)</button>
-                <button class="chip" data-clevel="lvl-6" type="button">L6 Native+ (12k+)</button>
+                <button class="chip" data-clevel="lvl-1" type="button">L1 B1</button>
+                <button class="chip" data-clevel="lvl-2" type="button">L2 B2</button>
+                <button class="chip" data-clevel="lvl-3" type="button">L3 C1</button>
+                <button class="chip" data-clevel="lvl-4" type="button">L4 C1+</button>
+                <button class="chip" data-clevel="lvl-5" type="button">L5 C2</button>
+                <button class="chip" data-clevel="lvl-6" type="button">L6 Native+</button>
               </div>
+              <div class="body-muted" id="chapterSelectedStat" style="font-size:12px;"></div>
             </div>
-            <div id="chapterDetailHeader" class="surface-card stack-sm hidden">
+            <div id="chapterDetailHeader" class="surface-card compact-card stack-sm hidden">
               <div class="row-between">
                 <button id="backToChaptersBtn" class="btn btn-secondary btn-sm" type="button">返回章節列表</button>
                 <button id="quizThisChapterBtn" class="btn btn-primary btn-sm" type="button">測驗本章節</button>
@@ -352,17 +395,14 @@
           </div>
 
           <!-- Study Sub-View 3: Bookmarks -->
-          <div id="study-bookmarks" class="stack-md hidden">
-            <div class="surface-card stack-sm">
+          <div id="study-bookmarks" class="stack-sm hidden">
+            <div class="surface-card compact-card stack-sm">
               <div class="row-between">
-                <div>
-                  <h3 class="card-heading" style="margin:0;">我的收藏</h3>
-                  <p class="body-muted" id="bookmarkSummaryText">不論答對或答錯，皆可手動收藏重點單字於此，支援跨裝置同步。</p>
-                </div>
+                <h3 class="card-heading" style="margin:0;">我的收藏</h3>
                 <button id="drillBookmarksBtn" class="btn btn-primary btn-sm" type="button">專攻收藏測驗</button>
               </div>
               <div class="scroll-chips" id="bookmarkLevelChips">
-                <button class="chip active" data-blevel="all" type="button">全部等級</button>
+                <button class="chip active" data-blevel="all" type="button">全部</button>
                 <button class="chip" data-blevel="lvl-1" type="button">L1 B1</button>
                 <button class="chip" data-blevel="lvl-2" type="button">L2 B2</button>
                 <button class="chip" data-blevel="lvl-3" type="button">L3 C1</button>
@@ -375,17 +415,14 @@
           </div>
 
           <!-- Study Sub-View 4: Mistakes -->
-          <div id="study-mistakes" class="stack-md hidden">
-            <div class="surface-card stack-sm">
+          <div id="study-mistakes" class="stack-sm hidden">
+            <div class="surface-card compact-card stack-sm">
               <div class="row-between">
-                <div>
-                  <h3 class="card-heading" style="margin:0;">我的錯題本</h3>
-                  <p class="body-muted" id="mistakeSummaryText">對戰或測驗答錯的單字會自動收錄於此，支援跨裝置同步。</p>
-                </div>
+                <h3 class="card-heading" style="margin:0;">我的錯題本</h3>
                 <button id="drillMistakesBtn" class="btn btn-primary btn-sm" type="button">專攻錯題測驗</button>
               </div>
               <div class="scroll-chips" id="mistakeLevelChips">
-                <button class="chip active" data-mlevel="all" type="button">全部等級</button>
+                <button class="chip active" data-mlevel="all" type="button">全部</button>
                 <button class="chip" data-mlevel="lvl-1" type="button">L1 B1</button>
                 <button class="chip" data-mlevel="lvl-2" type="button">L2 B2</button>
                 <button class="chip" data-mlevel="lvl-3" type="button">L3 C1</button>
@@ -402,9 +439,11 @@
       <!-- ==================== TAB 3: QUIZ (自主測驗與單字量檢測) ==================== -->
       <section id="view-quiz" class="view" aria-label="測驗專區">
         <div id="quiz-setup" class="stack-md">
-          <div>
-            <h2 class="section-title">自主測驗</h2>
-            <p class="body-muted">刷題全程隱藏詞性防作弊，全部作答完成交卷後統一顯示完整詳解與搭配詞</p>
+          <div class="page-head">
+            <div>
+              <h2 class="section-title">自主測驗</h2>
+              <p class="body-muted">全程隱藏詞性・交卷後統一顯示完整詳解</p>
+            </div>
           </div>
 
           <div class="surface-card stack-md">
@@ -427,9 +466,9 @@
               <div>
                 <label class="field-label" for="quizTypeSelect">出題題型</label>
                 <select id="quizTypeSelect" class="select-input">
-                  <option value="mcq">語境選擇題（4 選 1）</option>
-                  <option value="spell">頭尾拼字填空（無詞性）</option>
-                  <option value="mixed" selected>綜合混合（選擇＋拼字）</option>
+                  <option value="mcq">語境選擇（4 選 1）</option>
+                  <option value="spell">頭尾拼字填空</option>
+                  <option value="mixed" selected>綜合混合</option>
                 </select>
               </div>
               <div>
@@ -443,17 +482,16 @@
                 </select>
               </div>
             </div>
-            <button id="startCustomQuizBtn" class="btn btn-primary" type="button">開始自主測驗（考完統一詳解）</button>
+            <button id="startCustomQuizBtn" class="btn btn-primary" type="button">開始自主測驗</button>
           </div>
 
-          <div class="surface-card stack-md">
+          <div class="surface-card stack-sm">
             <div class="row-between">
-              <div>
-                <h3 class="card-heading" style="margin:0;">1k–20k 單字量診斷檢測</h3>
-                <p class="body-muted" style="margin:4px 0 0;">橫跨 10 個詞頻階梯，定位與母語 12,000 字的落差（上次：<strong id="lastEstimateInline">尚未檢測</strong>）</p>
-              </div>
+              <h3 class="card-heading" style="margin:0;">1k–20k 單字量診斷</h3>
+              <span class="badge badge-accent" id="lastEstimateInline">尚未檢測</span>
             </div>
-            <div class="btn-grid-2">
+            <p class="body-muted">橫跨 10 個詞頻階梯，量測與母語 12,000 字的落差。</p>
+            <div class="btn-grid-2" style="margin-top:4px;">
               <button id="startDiag20Btn" class="btn btn-outline" type="button">快速檢測（20 題）</button>
               <button id="startDiag40Btn" class="btn btn-secondary" type="button">完整檢測（40 題）</button>
             </div>
@@ -526,10 +564,10 @@
       <!-- ==================== TAB 4: RECORDS (戰績與排行) ==================== -->
       <section id="view-records" class="view" aria-label="戰績與排行">
         <div class="stack-md">
-          <div class="row-between">
+          <div class="page-head">
             <div>
               <h2 class="section-title">戰績與紀錄</h2>
-              <p class="body-muted">對戰履歷、測驗紀錄、勝率統計與雲端積分榜</p>
+              <p class="body-muted">對戰履歷、測驗紀錄與雲端積分榜</p>
             </div>
             <button id="openSettingsFromRecordsBtn" class="btn btn-secondary btn-sm" type="button">個人設定</button>
           </div>
@@ -611,6 +649,38 @@
     </nav>
   </div>
 
+  <!-- ==================== FLOATING UPDATE PROMPT (BOTTOM RIGHT) ==================== -->
+  <div id="updateFloatWrap" class="update-float-wrap hidden" role="region" aria-label="應用程式更新通知">
+    <button id="updateSaveReloadBtn" class="update-float-btn" type="button">
+      <svg class="svg-icon" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+      <span id="updateFloatText">儲存進度並更新</span>
+    </button>
+    <button id="dismissUpdateFloatBtn" class="update-float-close" type="button" aria-label="暫時收合更新提醒" title="稍後更新">
+      <svg class="svg-icon" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+    </button>
+  </div>
+
+  <!-- ==================== HAND-DRAWN THEME STUDIO MODAL ==================== -->
+  <div id="themeModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="themeModalTitle">
+    <div class="modal-card stack-md" style="max-width: 500px;">
+      <div class="row-between">
+        <div>
+          <div class="eyebrow">HAND-DRAWN THEME STUDIO</div>
+          <h2 id="themeModalTitle" style="margin:3px 0 0; font-family:var(--font-serif); font-size:20px;">手繪風格主題</h2>
+        </div>
+        <button id="closeThemeModalBtn" class="btn btn-secondary btn-sm" type="button">關閉</button>
+      </div>
+      <div class="stack-xs">
+        <div class="field-label" style="margin:0;">手繪插畫主題（8 款）</div>
+        <div id="themeHanddrawnGrid" class="theme-grid"></div>
+      </div>
+      <div class="stack-xs">
+        <div class="field-label" style="margin:0;">經典編輯風（2 款）</div>
+        <div id="themeClassicGrid" class="theme-grid"></div>
+      </div>
+    </div>
+  </div>
+
   <!-- ==================== ONBOARDING MODAL ==================== -->
   <div id="loginModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
     <div class="modal-card stack-md">
@@ -676,53 +746,63 @@
         <button id="settingsCopyCodeBtn" class="btn btn-outline" type="button">複製 6 碼好友代碼</button>
       </div>
 
-      <div class="stack-xs">
-        <div class="row-between">
-          <label class="field-label" style="margin:0;">8 碼私密備份碼（僅供跨裝置登入，請勿外流）</label>
-          <button id="toggleBackupVisibilityBtn" class="btn btn-secondary btn-sm" type="button" style="min-height:28px; padding:2px 9px; font-size:11.5px;">顯示</button>
-        </div>
-        <div id="settingsBackupCode" class="code-display" style="font-size:22px; padding:11px; color:var(--shu); border-color:var(--shu-border);">••••-••••</div>
-        <div class="btn-grid-2">
-          <button id="settingsCopyBackupBtn" class="btn btn-secondary btn-sm" style="width:100%; min-height:40px;" type="button">複製 8 碼備份碼</button>
-          <button id="settingsCopyMagicLinkBtn" class="btn btn-outline btn-sm" style="width:100%; min-height:40px;" type="button">複製快速登入網址</button>
-        </div>
-        <p class="body-muted" style="font-size:11.5px;">所有戰績、測驗紀錄、錯題、收藏與熟記進度皆已自動同步雲端；換裝置或重裝 App 時貼上快速登入網址即可一鍵還原。</p>
-      </div>
-
-      <div class="divider"></div>
-
-      <div class="stack-sm">
-        <div>
-          <label class="field-label">變更印記</label>
-          <div class="seal-grid" id="settingsSealGrid">
-            <button type="button" class="seal-opt" data-seal="詞">詞</button>
-            <button type="button" class="seal-opt" data-seal="學">學</button>
-            <button type="button" class="seal-opt" data-seal="研">研</button>
-            <button type="button" class="seal-opt" data-seal="智">智</button>
-            <button type="button" class="seal-opt" data-seal="靜">靜</button>
-            <button type="button" class="seal-opt" data-seal="勝">勝</button>
-            <button type="button" class="seal-opt" data-seal="語">語</button>
-            <button type="button" class="seal-opt" data-seal="峰">峰</button>
-            <button type="button" class="seal-opt" data-seal="貓">貓</button>
-            <button type="button" class="seal-opt" data-seal="狗">狗</button>
+      <details class="inline-drawer">
+        <summary class="inline-drawer-summary">
+          <span>8 碼私密備份碼與跨裝置登入</span>
+          <svg class="svg-icon" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
+        </summary>
+        <div class="stack-xs" style="margin-top:10px;">
+          <div class="row-between">
+            <span class="body-muted" style="font-size:11.5px;">僅供跨裝置還原帳號，請勿外流</span>
+            <button id="toggleBackupVisibilityBtn" class="btn btn-secondary btn-sm" type="button" style="min-height:28px; padding:2px 9px; font-size:11.5px;">顯示</button>
+          </div>
+          <div id="settingsBackupCode" class="code-display" style="font-size:22px; padding:11px; color:var(--shu); border-color:var(--shu-border);">••••-••••</div>
+          <div class="btn-grid-2">
+            <button id="settingsCopyBackupBtn" class="btn btn-secondary btn-sm" style="width:100%; min-height:40px;" type="button">複製 8 碼備份碼</button>
+            <button id="settingsCopyMagicLinkBtn" class="btn btn-outline btn-sm" style="width:100%; min-height:40px;" type="button">複製快速登入網址</button>
           </div>
         </div>
-        <div>
-          <label class="field-label" for="settingsNickname">修改暱稱</label>
-          <input id="settingsNickname" class="text-input" type="text" maxlength="16" />
+      </details>
+
+      <details class="inline-drawer">
+        <summary class="inline-drawer-summary">
+          <span>修改暱稱與印記</span>
+          <svg class="svg-icon" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
+        </summary>
+        <div class="stack-sm" style="margin-top:10px;">
+          <div>
+            <label class="field-label">變更印記</label>
+            <div class="seal-grid" id="settingsSealGrid">
+              <button type="button" class="seal-opt" data-seal="詞">詞</button>
+              <button type="button" class="seal-opt" data-seal="學">學</button>
+              <button type="button" class="seal-opt" data-seal="研">研</button>
+              <button type="button" class="seal-opt" data-seal="智">智</button>
+              <button type="button" class="seal-opt" data-seal="靜">靜</button>
+              <button type="button" class="seal-opt" data-seal="勝">勝</button>
+              <button type="button" class="seal-opt" data-seal="語">語</button>
+              <button type="button" class="seal-opt" data-seal="峰">峰</button>
+              <button type="button" class="seal-opt" data-seal="貓">貓</button>
+              <button type="button" class="seal-opt" data-seal="狗">狗</button>
+            </div>
+          </div>
+          <div>
+            <label class="field-label" for="settingsNickname">修改暱稱</label>
+            <input id="settingsNickname" class="text-input" type="text" maxlength="16" />
+          </div>
+          <button id="saveSettingsBtn" class="btn btn-primary" type="button">儲存個人資料</button>
         </div>
-        <button id="saveSettingsBtn" class="btn btn-primary" type="button">儲存個人資料</button>
-      </div>
+      </details>
 
-      <div class="divider"></div>
-
-      <div class="stack-xs">
-        <label class="field-label">切換其他帳號（請輸入 8 碼私密備份碼）</label>
-        <div class="row-between" style="gap: 8px;">
+      <details class="inline-drawer">
+        <summary class="inline-drawer-summary">
+          <span>切換其他帳號（8 碼備份碼）</span>
+          <svg class="svg-icon" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
+        </summary>
+        <div class="row-between" style="gap: 8px; margin-top:10px;">
           <input id="switchCodeInput" class="text-input code-input" type="text" maxlength="9" placeholder="8 碼備份碼" />
           <button id="switchCodeBtn" class="btn btn-secondary" style="width: 96px; flex-shrink: 0;" type="button">切換</button>
         </div>
-      </div>
+      </details>
     </div>
   </div>
 
@@ -752,14 +832,15 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
   <script src="/__/firebase/init.js"></script>
 
-  <!-- Lexicon 12K Data (4,696+ words + 40-item diagnostic bank) -->
+  <!-- Lexicon 12K Data (12,190 words + 40-item diagnostic bank) -->
   <script src="data/test-bank.js"></script>
   <script src="data/curriculum-data.js"></script>
   <script src="data/band-7k-8k.js"></script>
   <script src="data/band-8k-10k.js"></script>
   <script src="data/band-7k-10k-generated.js"></script>
 
-  <!-- Cloud & App Logic -->
+  <!-- Themes, Cloud & App Logic -->
+  <script src="themes.js"></script>
   <script src="firebase-service.js"></script>
   <script src="app.js"></script>
 </body>

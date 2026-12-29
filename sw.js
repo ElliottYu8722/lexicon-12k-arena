@@ -1,8 +1,9 @@
-const CACHE_NAME = 'lexicon-arena-v6';
+const CACHE_NAME = 'lexicon-arena-v7';
 const ASSETS = [
   './',
   './index.html',
   './styles.css',
+  './themes.js',
   './firebase-service.js',
   './app.js',
   './manifest.json',
@@ -18,7 +19,13 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)).catch(() => {})
   );
-  self.skipWaiting();
+  // Do NOT auto skipWaiting: let the UI prompt the user to save progress and update cleanly.
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
 });
 
 self.addEventListener('activate', (event) => {
@@ -35,6 +42,12 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== location.origin) return;
+
+  // Always check version.json directly against network so update detection is never stale
+  if (url.pathname.endsWith('/version.json') || url.pathname.endsWith('version.json')) {
+    event.respondWith(fetch(req, { cache: 'no-store' }).catch(() => caches.match(req)));
+    return;
+  }
 
   event.respondWith(
     fetch(req)

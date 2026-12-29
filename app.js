@@ -4,6 +4,8 @@
 
   const $ = (id) => document.getElementById(id);
 
+  const APP_BUILD_VERSION = '2026.12.29-v7';
+
   const STORAGE_KEYS = {
     user: 'lexicon_arena_user_v1',
     theme: 'lexicon_arena_theme_v1',
@@ -11,7 +13,8 @@
     bookmarks: 'lexicon_arena_bookmarks_v1',
     mistakes: 'lexicon_arena_mistakes_v1',
     mastered: 'lexicon_arena_mastered_v1',
-    lastEstimate: 'lexicon_arena_last_est_v1'
+    lastEstimate: 'lexicon_arena_last_est_v1',
+    navState: 'lexicon_arena_nav_state_v1'
   };
 
   function safeGet(key, fallback = null) {
@@ -165,10 +168,21 @@
     mastered: new Set(safeJsonGet(STORAGE_KEYS.mastered, [])),
     lastEstimate: safeJsonGet(STORAGE_KEYS.lastEstimate, null),
 
+    // Navigation & Reading Memory
+    mainTab: 'battle',
+    studySubTab: 'vocab',
+    recordsSubTab: 'battle',
+    openLevelAccordions: ['lvl-1'],
+    lastWordId: null,
+    scrollPositions: {},
+    isRestoringNav: false,
+    ignoreScrollUntil: 0,
+
     // Study UI
     vocabLevel: 'all',
     vocabSearch: '',
     vocabMask: false,
+    vocabExpanded: false,
     vocabPageSize: 36,
     chapterLevel: 'all',
     activeChapterId: null,
@@ -181,6 +195,7 @@
     battleQType: 'mcq',
     battleCount: 10,
     battleTime: 20,
+    battleCategory: 'all',
     aiLevel: 'medium',
     friends: [],
     unwatchFriends: null,
@@ -207,6 +222,9 @@
     aiTimer: null,
 
     // Quiz active
+    quizLevel: 'all',
+    quizType: 'mixed',
+    quizCount: 20,
     quizMode: 'custom', // 'custom' | 'diag'
     quizSpecs: [],
     quizIdx: 0,
@@ -222,15 +240,366 @@
     activeHistoryWrongIds: []
   };
 
-  function speakWord(word) {
-    if (!word || !window.speechSynthesis) return;
+  // ==================== REAL US/UK PRONUNCIATION AUDIO ENGINE ====================
+  const SPEAKER_SVG = `<svg class="svg-icon" viewBox="0 0 24 24"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>`;
+  const audioPlayer = typeof Audio !== 'undefined' ? new Audio() : null;
+  if (audioPlayer) {
+    audioPlayer.preload = 'auto';
+  }
+  const dictAudioCache = new Map();
+  let activeSpeakBtn = null;
+  let speakSeq = 0;
+
+  // Pre-warm speechSynthesis voices list for offline fallback
+  if (typeof window !== 'undefined' && window.speechSynthesis && window.speechSynthesis.getVoices) {
+    window.speechSynthesis.getVoices();
+    if ('onvoiceschanged' in window.speechSynthesis) {
+      window.speechSynthesis.onvoiceschanged = () => {
+        try { window.speechSynthesis.getVoices(); } catch {}
+      };
+    }
+  }
+
+  function clearPlayingIndicator(seq) {
+    if (seq !== undefined && seq !== speakSeq) return;
+    if (activeSpeakBtn) {
+      activeSpeakBtn.classList.remove('is-playing');
+      activeSpeakBtn = null;
+    }
+  }
+
+  function speakWithSpeechSynthesis(cleanWord, seq) {
+    if (!window.speechSynthesis || typeof SpeechSynthesisUtterance === 'undefined') {
+      clearPlayingIndicator(seq);
+      showToast('此裝置不支援離線語音朗讀，請連線後再試');
+      return;
+    }
     try {
-      window.speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(word);
-      u.lang = state.accent;
-      u.rate = 0.94;
-      window.speechSynthesis.speak(u);
-    } catch {}
+      const doSpeak = () => {
+        if (seq !== speakSeq) return;
+        const u = new SpeechSynthesisUtterance(cleanWord);
+        u.lang = state.accent;
+        u.rate = 0.92;
+        const voices = window.speechSynthesis.getVoices() || [];
+        const targetLang = state.accent.toLowerCase();
+        const exactVoice = voices.find((v) => v.lang && v.lang.toLowerCase() === targetLang && /natural|samantha|daniel|google|serena|enhanced/i.test(v.name))
+          || voices.find((v) => v.lang && v.lang.toLowerCase() === targetLang)
+          || voices.find((v) => v.lang && v.lang.toLowerCase().startsWith('en'));
+        if (exactVoice) u.voice = exactVoice;
+        u.onend = () => clearPlayingIndicator(seq);
+        u.onerror = () => clearPlayingIndicator(seq);
+        window.speechSynthesis.speak(u);
+      };
+      if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+        window.speechSynthesis.cancel();
+        setTimeout(doSpeak, 45);
+      } else {
+        doSpeak();
+      }
+    } catch {
+      clearPlayingIndicator(seq);
+    }
+  }
+
+  async function tryDictionaryApiAudio(cleanWord, accent, seq) {
+    const cacheKey = `${cleanWord.toLowerCase()}|${accent}`;
+    try {
+      let audioUrl = dictAudioCache.get(cacheKey);
+      if (audioUrl === undefined) {
+        const res = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(cleanWord)}`);
+        if (res.ok) {
+          const data = await res.json();
+          const phonetics = [];
+          (Array.isArray(data) ? data : []).forEach((item) => {
+            (item.phonetics || []).forEach((p) => {
+              if (p && p.audio) phonetics.push(p.audio);
+            });
+          });
+          const preferSuffix = accent === 'en-GB' ? /-uk\.mp3/i : /-us\.mp3/i;
+          audioUrl = phonetics.find((u) => preferSuffix.test(u)) || phonetics[0] || '';
+        } else {
+          audioUrl = '';
+        }
+        dictAudioCache.set(cacheKey, audioUrl);
+      }
+      if (seq !== speakSeq) return false;
+      if (!audioUrl || !audioPlayer) return false;
+      return await new Promise((resolve) => {
+        audioPlayer.onended = () => { clearPlayingIndicator(seq); resolve(true); };
+        audioPlayer.onerror = () => resolve(false);
+        audioPlayer.src = audioUrl;
+        const p = audioPlayer.play();
+        if (p && typeof p.catch === 'function') p.catch(() => resolve(false));
+      });
+    } catch {
+      return false;
+    }
+  }
+
+  function speakWord(word, btnEl = null) {
+    const clean = String(word || '').trim();
+    if (!clean) return;
+
+    speakSeq++;
+    const seq = speakSeq;
+    clearPlayingIndicator();
+    if (btnEl) {
+      activeSpeakBtn = btnEl;
+      btnEl.classList.add('is-playing');
+    }
+
+    // Stop any current playback
+    if (audioPlayer) {
+      try { audioPlayer.pause(); } catch {}
+    }
+    if (window.speechSynthesis && window.speechSynthesis.speaking) {
+      try { window.speechSynthesis.cancel(); } catch {}
+    }
+
+    // Tier 1: Direct synchronous US/UK MP3 stream (passes iOS Safari user-gesture lock)
+    if (audioPlayer && navigator.onLine !== false) {
+      const type = state.accent === 'en-GB' ? '1' : '2';
+      const primaryUrl = `https://dict.youdao.com/dictvoice?audio=${encodeURIComponent(clean)}&type=${type}`;
+      let fallbackTriggered = false;
+
+      const triggerFallback = async () => {
+        if (fallbackTriggered || seq !== speakSeq) return;
+        fallbackTriggered = true;
+        const ok = await tryDictionaryApiAudio(clean, state.accent, seq);
+        if (!ok && seq === speakSeq) {
+          speakWithSpeechSynthesis(clean, seq);
+        }
+      };
+
+      audioPlayer.onended = () => clearPlayingIndicator(seq);
+      audioPlayer.onerror = () => { triggerFallback(); };
+      audioPlayer.src = primaryUrl;
+      try {
+        const playPromise = audioPlayer.play();
+        if (playPromise && typeof playPromise.catch === 'function') {
+          playPromise.catch(() => { triggerFallback(); });
+        }
+        return;
+      } catch {
+        triggerFallback();
+        return;
+      }
+    }
+
+    // Offline directly -> Web Speech API fallback
+    speakWithSpeechSynthesis(clean, seq);
+  }
+
+  // ==================== READING POSITION MEMORY & RESTORE ====================
+  let cloudNavSyncTimer = null;
+  let scrollSaveTimer = null;
+
+  function getActiveScrollKey() {
+    if (state.mainTab === 'study') {
+      if (state.studySubTab === 'vocab') return `study:vocab:${state.vocabLevel}`;
+      if (state.studySubTab === 'chapters') return state.activeChapterId ? `study:ch:${state.activeChapterId}` : `study:chapters:${state.chapterLevel}`;
+      if (state.studySubTab === 'bookmarks') return `study:bookmarks:${state.bookmarkLevel}`;
+      if (state.studySubTab === 'mistakes') return `study:mistakes:${state.mistakeLevel}`;
+    }
+    if (state.mainTab === 'records') return `records:${state.recordsSubTab}`;
+    return state.mainTab || 'battle';
+  }
+
+  function buildNavStateSnapshot() {
+    return {
+      mainTab: state.mainTab,
+      studySubTab: state.studySubTab,
+      recordsSubTab: state.recordsSubTab,
+      vocabLevel: state.vocabLevel,
+      vocabSearch: state.vocabSearch,
+      vocabMask: state.vocabMask,
+      vocabExpanded: state.vocabExpanded,
+      vocabPageSize: state.vocabPageSize,
+      chapterLevel: state.chapterLevel,
+      openLevelAccordions: state.openLevelAccordions,
+      activeChapterId: state.activeChapterId,
+      bookmarkLevel: state.bookmarkLevel,
+      mistakeLevel: state.mistakeLevel,
+      battleMode: state.battleMode,
+      battleRule: state.battleRule,
+      battleQType: state.battleQType,
+      battleCount: state.battleCount,
+      battleTime: state.battleTime,
+      battleCategory: state.battleCategory,
+      aiLevel: state.aiLevel,
+      quizLevel: state.quizLevel,
+      quizType: state.quizType,
+      quizCount: state.quizCount,
+      lastWordId: state.lastWordId,
+      scrollPositions: state.scrollPositions,
+      savedAt: Date.now()
+    };
+  }
+
+  function captureCurrentReadingAnchor() {
+    if (state.isRestoringNav || Date.now() < state.ignoreScrollUntil) return;
+    const key = getActiveScrollKey();
+    state.scrollPositions[key] = Math.max(0, Math.round(window.scrollY || 0));
+
+    if (state.mainTab === 'study') {
+      let container = null;
+      if (state.studySubTab === 'vocab') container = $('vocabListContainer');
+      else if (state.studySubTab === 'chapters' && state.activeChapterId) container = $('chapterListContainer');
+      else if (state.studySubTab === 'bookmarks') container = $('bookmarkListContainer');
+      else if (state.studySubTab === 'mistakes') container = $('mistakeListContainer');
+
+      if (container) {
+        const cards = container.querySelectorAll('.vocab-card-rich[data-word-id]');
+        let bestId = null;
+        let bestDist = Infinity;
+        for (const card of cards) {
+          const rect = card.getBoundingClientRect();
+          if (rect.bottom < 64) continue;
+          const dist = Math.abs(rect.top - 84);
+          if (dist < bestDist) {
+            bestDist = dist;
+            bestId = card.dataset.wordId;
+          }
+          if (rect.top > window.innerHeight * 0.65) break;
+        }
+        if (bestId) state.lastWordId = bestId;
+      }
+    }
+  }
+
+  function saveNavState(syncCloudSoon = true) {
+    if (state.isRestoringNav) return;
+    const snap = buildNavStateSnapshot();
+    safeSet(STORAGE_KEYS.navState, JSON.stringify(snap));
+
+    if (syncCloudSoon && state.user && state.user.uid) {
+      clearTimeout(cloudNavSyncTimer);
+      cloudNavSyncTimer = setTimeout(() => {
+        if (state.user && state.user.uid) {
+          ArenaCloud.syncStudyField(state.user.uid, 'readingState', buildNavStateSnapshot());
+        }
+      }, 6000);
+    }
+  }
+
+  function applyStudySubTabUI(target) {
+    state.studySubTab = target;
+    $('studySubTabs').querySelectorAll('.seg-btn').forEach((x) => x.classList.toggle('active', x.dataset.stab === target));
+    ['vocab', 'chapters', 'bookmarks', 'mistakes'].forEach((k) => {
+      $('study-' + k).classList.toggle('hidden', k !== target);
+    });
+    if (target === 'vocab') renderVocabList();
+    if (target === 'chapters') renderChaptersView();
+    if (target === 'bookmarks') renderBookmarkList();
+    if (target === 'mistakes') renderMistakeList();
+  }
+
+  function applyRecordsSubTabUI(target) {
+    state.recordsSubTab = target;
+    $('recordsSubTabs').querySelectorAll('.seg-btn').forEach((x) => x.classList.toggle('active', x.dataset.rtab === target));
+    ['battle', 'quiz', 'rank'].forEach((k) => $('records-' + k).classList.toggle('hidden', k !== target));
+  }
+
+  function applySavedNavState(saved, shouldScroll = true) {
+    if (!saved || typeof saved !== 'object') return;
+    state.isRestoringNav = true;
+    try {
+      if (['battle', 'study', 'quiz', 'records'].includes(saved.mainTab)) state.mainTab = saved.mainTab;
+      if (['vocab', 'chapters', 'bookmarks', 'mistakes'].includes(saved.studySubTab)) state.studySubTab = saved.studySubTab;
+      if (['battle', 'quiz', 'rank'].includes(saved.recordsSubTab)) state.recordsSubTab = saved.recordsSubTab;
+      if (saved.vocabLevel) state.vocabLevel = saved.vocabLevel;
+      if (typeof saved.vocabSearch === 'string') state.vocabSearch = saved.vocabSearch;
+      if (typeof saved.vocabMask === 'boolean') state.vocabMask = saved.vocabMask;
+      if (typeof saved.vocabExpanded === 'boolean') state.vocabExpanded = saved.vocabExpanded;
+      if (Number(saved.vocabPageSize) >= 36) state.vocabPageSize = Math.min(Number(saved.vocabPageSize), 600);
+      if (saved.chapterLevel) state.chapterLevel = saved.chapterLevel;
+      if (Array.isArray(saved.openLevelAccordions)) state.openLevelAccordions = saved.openLevelAccordions;
+      if (saved.activeChapterId && CHAPTER_MAP.has(saved.activeChapterId)) state.activeChapterId = saved.activeChapterId;
+      else state.activeChapterId = null;
+      if (saved.bookmarkLevel) state.bookmarkLevel = saved.bookmarkLevel;
+      if (saved.mistakeLevel) state.mistakeLevel = saved.mistakeLevel;
+      if (saved.lastWordId) state.lastWordId = saved.lastWordId;
+      if (saved.scrollPositions && typeof saved.scrollPositions === 'object') {
+        state.scrollPositions = { ...saved.scrollPositions };
+      }
+
+      // Restore Battle Setup
+      if (['pvp', 'ai'].includes(saved.battleMode)) state.battleMode = saved.battleMode;
+      if (['pressure', 'count_only'].includes(saved.battleRule)) state.battleRule = saved.battleRule;
+      if (['mcq', 'spell', 'mixed'].includes(saved.battleQType)) state.battleQType = saved.battleQType;
+      if ([5, 10, 15].includes(Number(saved.battleCount))) state.battleCount = Number(saved.battleCount);
+      if ([0, 15, 20, 30].includes(Number(saved.battleTime))) state.battleTime = Number(saved.battleTime);
+      if (saved.battleCategory) state.battleCategory = saved.battleCategory;
+      if (['easy', 'medium', 'hard'].includes(saved.aiLevel)) state.aiLevel = saved.aiLevel;
+
+      // Restore Quiz Setup
+      if (saved.quizLevel) state.quizLevel = saved.quizLevel;
+      if (saved.quizType) state.quizType = saved.quizType;
+      if (Number(saved.quizCount)) state.quizCount = Number(saved.quizCount);
+
+      syncBattleSetupControlsFromState();
+      syncQuizSetupControlsFromState();
+      syncStudyControlsFromState();
+      applyRecordsSubTabUI(state.recordsSubTab);
+      switchMainTab(state.mainTab, { skipScrollReset: true, skipSave: true });
+      if (state.mainTab === 'study') applyStudySubTabUI(state.studySubTab);
+
+      if (shouldScroll) {
+        state.ignoreScrollUntil = Date.now() + 350;
+        setTimeout(() => {
+          restoreActiveScrollPosition();
+        }, 30);
+      }
+    } finally {
+      state.isRestoringNav = false;
+    }
+  }
+
+  function restoreActiveScrollPosition() {
+    const key = getActiveScrollKey();
+    const savedY = state.scrollPositions[key];
+    if (state.mainTab === 'study' && state.lastWordId) {
+      let container = null;
+      if (state.studySubTab === 'vocab') container = $('vocabListContainer');
+      else if (state.studySubTab === 'chapters' && state.activeChapterId) container = $('chapterListContainer');
+      else if (state.studySubTab === 'bookmarks') container = $('bookmarkListContainer');
+      else if (state.studySubTab === 'mistakes') container = $('mistakeListContainer');
+
+      if (container) {
+        const targetCard = container.querySelector(`.vocab-card-rich[data-word-id="${CSS.escape ? CSS.escape(state.lastWordId) : state.lastWordId}"]`);
+        if (targetCard) {
+          const top = targetCard.getBoundingClientRect().top + window.scrollY - 76;
+          window.scrollTo({ top: Math.max(0, top), behavior: 'instant' });
+          return;
+        }
+      }
+    }
+    if (typeof savedY === 'number' && savedY > 0) {
+      window.scrollTo({ top: savedY, behavior: 'instant' });
+    }
+  }
+
+  function initReadingMemoryListeners() {
+    window.addEventListener('scroll', () => {
+      if (state.isRestoringNav) return;
+      clearTimeout(scrollSaveTimer);
+      scrollSaveTimer = setTimeout(() => {
+        captureCurrentReadingAnchor();
+        saveNavState(true);
+      }, 260);
+    }, { passive: true });
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') {
+        captureCurrentReadingAnchor();
+        saveNavState(false);
+      }
+    });
+
+    window.addEventListener('pagehide', () => {
+      captureCurrentReadingAnchor();
+      saveNavState(false);
+    });
   }
 
   // ==================== BOOKMARKS / MISTAKES / MASTERED SYNC ====================
@@ -322,7 +691,7 @@
     container.querySelectorAll('[data-speak-word]').forEach((btn) => {
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
-        speakWord(btn.dataset.speakWord);
+        speakWord(btn.dataset.speakWord, btn);
       });
     });
   }
@@ -442,7 +811,7 @@
           <div class="row-between">
             <strong>#${idx + 1} · Band ${item.band} · ${escapeHtml(item.word)}</strong>
             <div class="row-wrap" style="gap:6px;">
-              <button class="speak-mini-btn" data-speak-word="${escapeHtml(item.word)}" type="button">發音</button>
+              <button class="speak-mini-btn" data-speak-word="${escapeHtml(item.word)}" type="button">${SPEAKER_SVG}<span>發音</span></button>
               <span class="badge ${statusCls}">${statusLabel}</span>
             </div>
           </div>
@@ -507,7 +876,7 @@
             <span class="explain-ipa">${escapeHtml(entry.ipa || '')}</span>
             <span class="explain-pos">${escapeHtml(entry.pos || '')}</span>
           </div>
-          <button class="speak-mini-btn" data-speak-word="${escapeHtml(entry.word)}" type="button">朗讀</button>
+          <button class="speak-mini-btn" data-speak-word="${escapeHtml(entry.word)}" type="button">${SPEAKER_SVG}<span>朗讀</span></button>
         </div>
         <div style="font-size:13.5px; color:var(--text);"><strong>${escapeHtml(entry.zh)}</strong></div>
         <div style="font-size:12.5px; color:var(--muted);">${escapeHtml(entry.en || '')}</div>
@@ -518,34 +887,115 @@
     `;
   }
 
-  // ==================== THEME & NAVIGATION ====================
+  // ==================== HAND-DRAWN THEME STUDIO & NAVIGATION ====================
+  const CHECK_SVG = `<svg class="svg-icon" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>`;
+
+  function renderThemeCardHtml(t) {
+    const isActive = t.id === state.theme;
+    const swatchesHtml = (t.swatches || []).map((c) => `<span class="theme-swatch-dot" style="background:${c};"></span>`).join('');
+    return `
+      <button class="theme-card ${isActive ? 'active' : ''}" data-pick-theme="${escapeHtml(t.id)}" type="button">
+        <div class="theme-card-preview">
+          ${t.previewSvg || ''}
+          ${isActive ? `<span class="theme-active-check" aria-hidden="true">${CHECK_SVG}</span>` : ''}
+        </div>
+        <div class="theme-card-meta">
+          <div class="theme-card-title-row">
+            <span class="theme-card-name">${escapeHtml(t.name)}</span>
+            <span class="theme-swatches" aria-hidden="true">${swatchesHtml}</span>
+          </div>
+          <span class="theme-card-sub">${escapeHtml(t.subtitle)}</span>
+        </div>
+      </button>
+    `;
+  }
+
+  function renderThemeStudio() {
+    if (!window.LEXICON_THEMES) return;
+    const all = window.LEXICON_THEMES.list || [];
+    const hdGrid = $('themeHanddrawnGrid');
+    const clGrid = $('themeClassicGrid');
+    if (hdGrid) hdGrid.innerHTML = all.filter((t) => t.group === 'handdrawn').map(renderThemeCardHtml).join('');
+    if (clGrid) clGrid.innerHTML = all.filter((t) => t.group === 'classic').map(renderThemeCardHtml).join('');
+
+    const bindPick = (container) => {
+      if (!container) return;
+      container.querySelectorAll('[data-pick-theme]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.pickTheme;
+          state.theme = id;
+          safeSet(STORAGE_KEYS.theme, id);
+          applyTheme(id);
+          renderThemeStudio();
+          const t = window.LEXICON_THEMES.get(id);
+          showToast(`已切換主題：${t.name}`);
+        });
+      });
+    };
+    bindPick(hdGrid);
+    bindPick(clGrid);
+  }
+
   function initTheme() {
     applyTheme(state.theme);
-    $('themeToggleBtn').addEventListener('click', () => {
-      state.theme = state.theme === 'dark' ? 'light' : 'dark';
-      safeSet(STORAGE_KEYS.theme, state.theme);
-      applyTheme(state.theme);
-    });
+    renderThemeStudio();
+
+    const modal = $('themeModal');
+    const openBtn = $('themeStudioBtn');
+    const closeBtn = $('closeThemeModalBtn');
+
+    if (openBtn && modal) {
+      openBtn.addEventListener('click', () => {
+        renderThemeStudio();
+        modal.classList.remove('hidden');
+      });
+    }
+    if (closeBtn && modal) {
+      closeBtn.addEventListener('click', () => modal.classList.add('hidden'));
+    }
+    if (modal) {
+      modal.addEventListener('click', (e) => {
+        if (e.target === modal) modal.classList.add('hidden');
+      });
+    }
   }
 
-  function applyTheme(mode) {
-    document.documentElement.setAttribute('data-theme', mode);
+  function applyTheme(themeId) {
+    const theme = window.LEXICON_THEMES ? window.LEXICON_THEMES.get(themeId) : { id: themeId === 'dark' ? 'dark' : 'light', name: themeId === 'dark' ? '墨夜' : '和紙', group: 'classic', isDark: themeId === 'dark', metaColor: themeId === 'dark' ? '#111315' : '#F5F2EB', iconSvg: '', backdropSvg: '' };
+    state.theme = theme.id;
+    document.documentElement.setAttribute('data-theme', theme.id);
+    document.documentElement.setAttribute('data-handdrawn', theme.group === 'handdrawn' ? 'true' : 'false');
+
     const meta = $('metaThemeColor');
-    if (meta) meta.setAttribute('content', mode === 'dark' ? '#111315' : '#F5F2EB');
-    $('themeIconSun').classList.toggle('hidden', mode !== 'dark');
-    $('themeIconMoon').classList.toggle('hidden', mode === 'dark');
+    if (meta) meta.setAttribute('content', theme.metaColor || '#F5F2EB');
+
+    const artLayer = $('themeArtLayer');
+    if (artLayer) artLayer.innerHTML = theme.backdropSvg || '';
+
+    const chipIcon = $('themeChipIcon');
+    if (chipIcon && theme.iconSvg) chipIcon.innerHTML = theme.iconSvg;
+
+    const chipName = $('themeChipName');
+    if (chipName) chipName.textContent = theme.name;
   }
 
-  function switchMainTab(tabName) {
+  function switchMainTab(tabName, opts = {}) {
+    if (!opts.skipSave) captureCurrentReadingAnchor();
+    state.mainTab = tabName;
     document.querySelectorAll('.nav-btn').forEach((b) => b.classList.toggle('active', b.dataset.tab === tabName));
     document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === 'view-' + tabName));
     if (tabName === 'records') refreshRecordsTab();
     if (tabName === 'study') {
-      renderVocabList();
-      renderBookmarkList();
-      renderMistakeList();
+      if (state.studySubTab === 'vocab') renderVocabList();
+      else if (state.studySubTab === 'chapters') renderChaptersView();
+      else if (state.studySubTab === 'bookmarks') renderBookmarkList();
+      else if (state.studySubTab === 'mistakes') renderMistakeList();
     }
-    window.scrollTo({ top: 0, behavior: 'instant' });
+    if (!opts.skipScrollReset) {
+      const savedY = state.scrollPositions[getActiveScrollKey()];
+      window.scrollTo({ top: typeof savedY === 'number' ? savedY : 0, behavior: 'instant' });
+    }
+    if (!opts.skipSave) saveNavState(true);
   }
 
   function initNav() {
@@ -585,6 +1035,12 @@
       if (cloudData.lastEstimate && !state.lastEstimate) {
         state.lastEstimate = cloudData.lastEstimate;
         safeSet(STORAGE_KEYS.lastEstimate, JSON.stringify(state.lastEstimate));
+      }
+      // Restore reading position from cloud if this device has no local nav state yet
+      const localNav = safeJsonGet(STORAGE_KEYS.navState, null);
+      if (!localNav && cloudData.readingState) {
+        safeSet(STORAGE_KEYS.navState, JSON.stringify(cloudData.readingState));
+        applySavedNavState(cloudData.readingState, true);
       }
     }
     updateStudyBadges();
@@ -675,6 +1131,9 @@
     $('userProfileBtn').addEventListener('click', openSettings);
     $('openSettingsFromRecordsBtn').addEventListener('click', openSettings);
     $('closeSettingsBtn').addEventListener('click', () => $('settingsModal').classList.add('hidden'));
+    $('settingsModal').addEventListener('click', (e) => {
+      if (e.target === $('settingsModal')) $('settingsModal').classList.add('hidden');
+    });
 
     $('settingsSealGrid').querySelectorAll('.seal-opt').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -1283,56 +1742,93 @@
     }
   }
 
+  function updateBattleConfigSummary() {
+    const el = $('battleConfigSummary');
+    if (!el) return;
+    const s = getBattleSettingsObj();
+    const ruleLabel = s.rule === 'count_only' ? '純題數' : '壓力賽';
+    const timeLabel = s.timeLimit ? `${s.timeLimit}s/題` : '不限時';
+    el.innerHTML = `
+      <span class="badge badge-accent">${escapeHtml(s.scopeLabel)}</span>
+      <span class="badge">${s.count} 題</span>
+      <span class="badge">${escapeHtml(s.qtypeLabel)}</span>
+      <span class="badge">${ruleLabel} · ${timeLabel}</span>
+    `;
+  }
+
+  function syncBattleSetupControlsFromState() {
+    $('battleModeGroup').querySelectorAll('.seg-btn').forEach((x) => x.classList.toggle('active', x.dataset.bmode === state.battleMode));
+    $('aiActionBox').classList.toggle('hidden', state.battleMode !== 'ai');
+    $('pvpActionBox').classList.toggle('hidden', state.battleMode !== 'pvp');
+
+    $('battleRuleGroup').querySelectorAll('.seg-btn').forEach((x) => x.classList.toggle('active', x.dataset.brule === state.battleRule));
+    $('battleTimeUnlimitedBtn').classList.toggle('hidden', state.battleRule !== 'count_only');
+
+    $('battleQTypeGroup').querySelectorAll('.seg-btn').forEach((x) => x.classList.toggle('active', x.dataset.bqtype === state.battleQType));
+    $('battleCountGroup').querySelectorAll('.seg-btn').forEach((x) => x.classList.toggle('active', Number(x.dataset.bcount) === state.battleCount));
+    $('battleTimeGroup').querySelectorAll('.seg-btn').forEach((x) => x.classList.toggle('active', Number(x.dataset.btime) === state.battleTime));
+    $('aiLevelGroup').querySelectorAll('.seg-btn').forEach((x) => x.classList.toggle('active', x.dataset.ailevel === state.aiLevel));
+    if ($('battleCategorySelect')) $('battleCategorySelect').value = state.battleCategory || 'all';
+    updateBattleConfigSummary();
+  }
+
   function initBattleSetup() {
     $('battleModeGroup').querySelectorAll('.seg-btn').forEach((b) => {
       b.addEventListener('click', () => {
         state.battleMode = b.dataset.bmode;
-        $('battleModeGroup').querySelectorAll('.seg-btn').forEach((x) => x.classList.toggle('active', x === b));
-        $('aiActionBox').classList.toggle('hidden', state.battleMode !== 'ai');
-        $('pvpActionBox').classList.toggle('hidden', state.battleMode !== 'pvp');
+        syncBattleSetupControlsFromState();
+        saveNavState(true);
       });
     });
 
     $('battleRuleGroup').querySelectorAll('.seg-btn').forEach((b) => {
       b.addEventListener('click', () => {
         state.battleRule = b.dataset.brule;
-        $('battleRuleGroup').querySelectorAll('.seg-btn').forEach((x) => x.classList.toggle('active', x === b));
-        const unlimBtn = $('battleTimeUnlimitedBtn');
-        unlimBtn.classList.toggle('hidden', state.battleRule !== 'count_only');
-        if (state.battleRule === 'pressure' && state.battleTime === 0) {
-          state.battleTime = 20;
-          $('battleTimeGroup').querySelectorAll('.seg-btn').forEach((x) => x.classList.toggle('active', Number(x.dataset.btime) === 20));
-        }
+        if (state.battleRule === 'pressure' && state.battleTime === 0) state.battleTime = 20;
+        syncBattleSetupControlsFromState();
+        saveNavState(true);
       });
     });
 
     $('battleQTypeGroup').querySelectorAll('.seg-btn').forEach((b) => {
       b.addEventListener('click', () => {
         state.battleQType = b.dataset.bqtype;
-        $('battleQTypeGroup').querySelectorAll('.seg-btn').forEach((x) => x.classList.toggle('active', x === b));
+        syncBattleSetupControlsFromState();
+        saveNavState(true);
       });
     });
 
     $('battleCountGroup').querySelectorAll('.seg-btn').forEach((b) => {
       b.addEventListener('click', () => {
         state.battleCount = Number(b.dataset.bcount);
-        $('battleCountGroup').querySelectorAll('.seg-btn').forEach((x) => x.classList.toggle('active', x === b));
+        syncBattleSetupControlsFromState();
+        saveNavState(true);
       });
     });
 
     $('battleTimeGroup').querySelectorAll('.seg-btn').forEach((b) => {
       b.addEventListener('click', () => {
         state.battleTime = Number(b.dataset.btime);
-        $('battleTimeGroup').querySelectorAll('.seg-btn').forEach((x) => x.classList.toggle('active', x === b));
+        syncBattleSetupControlsFromState();
+        saveNavState(true);
       });
+    });
+
+    $('battleCategorySelect').addEventListener('change', (e) => {
+      state.battleCategory = e.target.value;
+      updateBattleConfigSummary();
+      saveNavState(true);
     });
 
     $('aiLevelGroup').querySelectorAll('.seg-btn').forEach((b) => {
       b.addEventListener('click', () => {
         state.aiLevel = b.dataset.ailevel;
-        $('aiLevelGroup').querySelectorAll('.seg-btn').forEach((x) => x.classList.toggle('active', x === b));
+        syncBattleSetupControlsFromState();
+        saveNavState(true);
       });
     });
+
+    updateBattleConfigSummary();
 
     $('startAiBattleBtn').addEventListener('click', startAiBattle);
     $('createRoomBtn').addEventListener('click', () => createPvpRoom(null));
@@ -1412,6 +1908,18 @@
   }
 
   // ==================== TAB 2: STUDY (VOCAB / CHAPTERS / BOOKMARKS / MISTAKES) ====================
+  const CHEVRON_SM_SVG = `<svg class="svg-icon" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>`;
+  const LEVEL_LABELS = {
+    all: '全部等級',
+    'lvl-1': 'L1 B1 (2k–4k)',
+    'lvl-2': 'L2 B2 (4k–6k)',
+    'lvl-3': 'L3 C1 (6k–8k)',
+    'lvl-4': 'L4 C1+ (8k–10k)',
+    'lvl-5': 'L5 C2 (10k–12k)',
+    'lvl-6': 'L6 Native+ (12k+)',
+    mastered: '已熟記單字'
+  };
+
   function renderVocabCard(entry) {
     const isMastered = state.mastered.has(entry.id);
     const maskCls = state.vocabMask ? 'masked-text' : '';
@@ -1419,29 +1927,39 @@
       `<span class="explain-colloc-chip"><strong>${escapeHtml(c.phrase)}</strong><span class="${maskCls}">${escapeHtml(c.zh)}</span></span>`
     ).join('');
     const ex = (entry.examples || [])[0];
+    const openAttr = state.vocabExpanded ? 'open' : '';
     return `
-      <div class="vocab-card-rich">
+      <div class="vocab-card-rich" data-word-id="${escapeHtml(entry.id)}">
         <div class="row-between">
-          <div class="row-wrap" style="gap:6px; align-items:baseline;">
+          <div class="row-wrap" style="gap:6px; align-items:baseline; min-width:0;">
             <span class="vocab-word-lg">${escapeHtml(entry.word)}</span>
             <span class="explain-ipa">${escapeHtml(entry.ipa || '')}</span>
             <span class="explain-pos">${escapeHtml(entry.pos || '')}</span>
-            <span class="badge">${escapeHtml(entry.band || entry.cefr)}</span>
           </div>
-          <div class="row-wrap" style="gap:6px;">
-            <button class="speak-mini-btn" data-speak-word="${escapeHtml(entry.word)}" type="button">發音</button>
+          <div class="row-wrap" style="gap:6px; flex-shrink:0;">
+            <button class="speak-mini-btn" data-speak-word="${escapeHtml(entry.word)}" type="button" title="播放發音">${SPEAKER_SVG}<span>發音</span></button>
             ${renderBookmarkBtnHtml(entry.id)}
           </div>
         </div>
-        <div class="${maskCls}" style="font-size:14.5px; font-weight:600; color:var(--text);">${escapeHtml(entry.zh)}</div>
-        <div style="font-size:12.5px; color:var(--muted);">${escapeHtml(entry.en || '')}</div>
-        ${collocs ? `<div class="explain-colloc-list">${collocs}</div>` : ''}
-        ${ex ? `<div class="explain-examples"><div class="explain-example-en">${ex.en}</div><div class="explain-example-zh ${maskCls}">${escapeHtml(ex.zh)}</div></div>` : ''}
-        ${entry.nuance ? `<div class="explain-nuance ${maskCls}"><strong>語感：</strong>${escapeHtml(entry.nuance)}</div>` : ''}
-        <div class="row-between" style="padding-top:4px;">
-          <span class="body-muted" style="font-size:11.5px;">Ch ${escapeHtml(entry.chapterCode)} · ${escapeHtml(entry.chapterTitle)}</span>
-          <button class="btn btn-sm ${isMastered ? 'btn-matcha' : 'btn-secondary'}" data-master-id="${escapeHtml(entry.id)}" type="button">${isMastered ? '已熟記' : '標記熟記'}</button>
+        <div class="row-between" style="gap:8px; align-items:flex-start;">
+          <div style="min-width:0; flex:1;">
+            <div class="${maskCls}" style="font-size:14.5px; font-weight:600; color:var(--text);">${escapeHtml(entry.zh)}</div>
+            <div style="font-size:12.5px; color:var(--muted); margin-top:2px;">${escapeHtml(entry.en || '')}</div>
+          </div>
+          <button class="btn btn-sm ${isMastered ? 'btn-matcha' : 'btn-secondary'}" style="min-height:28px; padding:2px 9px; font-size:11.5px; flex-shrink:0;" data-master-id="${escapeHtml(entry.id)}" type="button">${isMastered ? '已熟記' : '熟記'}</button>
         </div>
+        <details class="vocab-deep-details" ${openAttr}>
+          <summary class="vocab-deep-summary">
+            <span>搭配詞・例句・語感（${escapeHtml(entry.band || entry.cefr)}）</span>
+            ${CHEVRON_SM_SVG}
+          </summary>
+          <div class="vocab-deep-body">
+            ${collocs ? `<div class="explain-colloc-list">${collocs}</div>` : ''}
+            ${ex ? `<div class="explain-examples"><div class="explain-example-en">${ex.en}</div><div class="explain-example-zh ${maskCls}">${escapeHtml(ex.zh)}</div></div>` : ''}
+            ${entry.nuance ? `<div class="explain-nuance ${maskCls}"><strong>語感：</strong>${escapeHtml(entry.nuance)}</div>` : ''}
+            <div class="body-muted" style="font-size:11.5px;">Ch ${escapeHtml(entry.chapterCode)} · ${escapeHtml(entry.chapterTitle)}</div>
+          </div>
+        </details>
       </div>
     `;
   }
@@ -1457,7 +1975,7 @@
         if (state.mastered.has(id)) {
           state.mastered.delete(id);
           btn.className = 'btn btn-sm btn-secondary';
-          btn.textContent = '標記熟記';
+          btn.textContent = '熟記';
         } else {
           state.mastered.add(id);
           btn.className = 'btn btn-sm btn-matcha';
@@ -1490,6 +2008,11 @@
     const list = getFilteredVocab();
     const box = $('vocabListContainer');
     const wrap = $('vocabLoadMoreWrap');
+    const statusEl = $('vocabFilterStatus');
+    if (statusEl) {
+      const lbl = LEVEL_LABELS[state.vocabLevel] || state.vocabLevel;
+      statusEl.textContent = `${lbl} · 共 ${list.length.toLocaleString()} 字`;
+    }
     if (!list.length) {
       box.innerHTML = `<div class="surface-card"><p class="body-muted">找不到符合條件的單字。</p></div>`;
       wrap.classList.add('hidden');
@@ -1537,12 +2060,13 @@
       .filter(Boolean);
 
     if (state.chapterLevel === 'all') {
-      $('chapterSelectedStat').textContent = `共 6 個等級 · ${CHAPTER_MAP.size} 章 · ${ALL_WORDS.length} 字`;
+      $('chapterSelectedStat').textContent = `共 6 個等級 · ${CHAPTER_MAP.size} 章 · ${ALL_WORDS.length.toLocaleString()} 字`;
+      const openSet = new Set(Array.isArray(state.openLevelAccordions) ? state.openLevelAccordions : ['lvl-1']);
       box.innerHTML = orderedLevels.map((lvl) => {
         const chs = (lvl.chapters || []).slice().sort((a, b) => parseChapterOrder(a.code) - parseChapterOrder(b.code));
         const wordTotal = (WORDS_BY_LEVEL[lvl.id] || []).length;
         return `
-          <details class="level-accordion surface-card" ${lvl.id === 'lvl-1' ? 'open' : ''}>
+          <details class="level-accordion surface-card" data-lvl-acc="${escapeHtml(lvl.id)}" ${openSet.has(lvl.id) ? 'open' : ''}>
             <summary class="level-accordion-head">
               <div>
                 <div class="row-wrap" style="gap:6px; align-items:center;">
@@ -1567,6 +2091,14 @@
           </details>
         `;
       }).join('');
+
+      box.querySelectorAll('details[data-lvl-acc]').forEach((det) => {
+        det.addEventListener('toggle', () => {
+          const openIds = Array.from(box.querySelectorAll('details[data-lvl-acc][open]')).map((d) => d.dataset.lvlAcc);
+          state.openLevelAccordions = openIds;
+          saveNavState(true);
+        });
+      });
     } else {
       const lvl = orderedLevels.find((l) => l.id === state.chapterLevel) || orderedLevels[0];
       if (!lvl) return;
@@ -1596,8 +2128,10 @@
     box.querySelectorAll('[data-open-ch]').forEach((card) => {
       card.addEventListener('click', () => {
         state.activeChapterId = card.dataset.openCh;
+        state.lastWordId = null;
         renderChaptersView();
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        window.scrollTo({ top: 0, behavior: 'instant' });
+        saveNavState(true);
       });
     });
   }
@@ -1643,6 +2177,32 @@
     });
   }
 
+  function syncStudyControlsFromState() {
+    $('vocabLevelChips').querySelectorAll('.chip').forEach((x) => x.classList.toggle('active', x.dataset.vlevel === state.vocabLevel));
+    $('chapterLevelChips').querySelectorAll('.chip').forEach((x) => x.classList.toggle('active', x.dataset.clevel === state.chapterLevel));
+    $('bookmarkLevelChips').querySelectorAll('.chip').forEach((x) => x.classList.toggle('active', x.dataset.blevel === state.bookmarkLevel));
+    $('mistakeLevelChips').querySelectorAll('.chip').forEach((x) => x.classList.toggle('active', x.dataset.mlevel === state.mistakeLevel));
+
+    const searchInput = $('vocabSearchInput');
+    if (searchInput) searchInput.value = state.vocabSearch || '';
+    const clearBtn = $('clearSearchBtn');
+    if (clearBtn) clearBtn.classList.toggle('hidden', !(state.vocabSearch || '').trim());
+
+    const maskLbl = $('maskBtnLabel');
+    if (maskLbl) maskLbl.textContent = state.vocabMask ? '顯示' : '遮蔽';
+    $('toggleMaskBtn').classList.toggle('is-active', state.vocabMask);
+
+    const densLbl = $('densityBtnLabel');
+    if (densLbl) densLbl.textContent = state.vocabExpanded ? '展開' : '精簡';
+    if ($('toggleDensityBtn')) $('toggleDensityBtn').classList.toggle('is-active', state.vocabExpanded);
+
+    // Scroll active level chip into horizontal view smoothly
+    const activeChip = $('vocabLevelChips').querySelector('.chip.active');
+    if (activeChip && activeChip.scrollIntoView) {
+      try { activeChip.scrollIntoView({ inline: 'center', block: 'nearest' }); } catch {}
+    }
+  }
+
   function initStudyTab() {
     $('accentLabel').textContent = state.accent === 'en-GB' ? 'UK' : 'US';
     $('accentToggleBtn').addEventListener('click', () => {
@@ -1654,55 +2214,92 @@
 
     $('studySubTabs').querySelectorAll('.seg-btn').forEach((b) => {
       b.addEventListener('click', () => {
-        const target = b.dataset.stab;
-        $('studySubTabs').querySelectorAll('.seg-btn').forEach((x) => x.classList.toggle('active', x === b));
-        ['vocab', 'chapters', 'bookmarks', 'mistakes'].forEach((k) => {
-          $('study-' + k).classList.toggle('hidden', k !== target);
-        });
-        if (target === 'chapters') renderChaptersView();
-        if (target === 'bookmarks') renderBookmarkList();
-        if (target === 'mistakes') renderMistakeList();
+        captureCurrentReadingAnchor();
+        applyStudySubTabUI(b.dataset.stab);
+        const savedY = state.scrollPositions[getActiveScrollKey()];
+        window.scrollTo({ top: typeof savedY === 'number' ? savedY : 0, behavior: 'instant' });
+        saveNavState(true);
       });
     });
 
     $('vocabLevelChips').querySelectorAll('.chip').forEach((c) => {
       c.addEventListener('click', () => {
+        captureCurrentReadingAnchor();
         state.vocabLevel = c.dataset.vlevel;
         state.vocabPageSize = 36;
-        $('vocabLevelChips').querySelectorAll('.chip').forEach((x) => x.classList.toggle('active', x === c));
+        state.lastWordId = null;
+        syncStudyControlsFromState();
         renderVocabList();
+        const savedY = state.scrollPositions[getActiveScrollKey()];
+        window.scrollTo({ top: typeof savedY === 'number' ? savedY : 0, behavior: 'instant' });
+        saveNavState(true);
       });
     });
 
     $('vocabSearchInput').addEventListener('input', (e) => {
       state.vocabSearch = e.target.value;
       state.vocabPageSize = 36;
+      state.lastWordId = null;
+      const clearBtn = $('clearSearchBtn');
+      if (clearBtn) clearBtn.classList.toggle('hidden', !state.vocabSearch.trim());
       renderVocabList();
+      saveNavState(true);
     });
+
+    if ($('clearSearchBtn')) {
+      $('clearSearchBtn').addEventListener('click', () => {
+        state.vocabSearch = '';
+        state.vocabPageSize = 36;
+        state.lastWordId = null;
+        $('vocabSearchInput').value = '';
+        $('clearSearchBtn').classList.add('hidden');
+        renderVocabList();
+        saveNavState(true);
+      });
+    }
 
     $('toggleMaskBtn').addEventListener('click', () => {
       state.vocabMask = !state.vocabMask;
-      $('toggleMaskBtn').textContent = state.vocabMask ? '顯示中文' : '遮蔽中文';
-      renderVocabList();
+      syncStudyControlsFromState();
+      if (state.studySubTab === 'vocab') renderVocabList();
+      else if (state.studySubTab === 'chapters' && state.activeChapterId) renderChaptersView();
+      else if (state.studySubTab === 'bookmarks') renderBookmarkList();
+      else if (state.studySubTab === 'mistakes') renderMistakeList();
+      saveNavState(true);
     });
+
+    if ($('toggleDensityBtn')) {
+      $('toggleDensityBtn').addEventListener('click', () => {
+        state.vocabExpanded = !state.vocabExpanded;
+        syncStudyControlsFromState();
+        document.querySelectorAll('.vocab-deep-details').forEach((d) => { d.open = state.vocabExpanded; });
+        showToast(state.vocabExpanded ? '已切換為展開詳解卡片' : '已切換為精簡掃讀卡片');
+        saveNavState(true);
+      });
+    }
 
     $('vocabLoadMoreBtn').addEventListener('click', () => {
       state.vocabPageSize += 40;
       renderVocabList();
+      saveNavState(true);
     });
 
     $('chapterLevelChips').querySelectorAll('.chip').forEach((c) => {
       c.addEventListener('click', () => {
         state.chapterLevel = c.dataset.clevel;
         state.activeChapterId = null;
-        $('chapterLevelChips').querySelectorAll('.chip').forEach((x) => x.classList.toggle('active', x === c));
+        state.lastWordId = null;
+        syncStudyControlsFromState();
         renderChaptersView();
+        saveNavState(true);
       });
     });
 
     $('backToChaptersBtn').addEventListener('click', () => {
       state.activeChapterId = null;
+      state.lastWordId = null;
       renderChaptersView();
+      saveNavState(true);
     });
 
     $('quizThisChapterBtn').addEventListener('click', () => {
@@ -1717,16 +2314,18 @@
     $('bookmarkLevelChips').querySelectorAll('.chip').forEach((c) => {
       c.addEventListener('click', () => {
         state.bookmarkLevel = c.dataset.blevel;
-        $('bookmarkLevelChips').querySelectorAll('.chip').forEach((x) => x.classList.toggle('active', x === c));
+        syncStudyControlsFromState();
         renderBookmarkList();
+        saveNavState(true);
       });
     });
 
     $('mistakeLevelChips').querySelectorAll('.chip').forEach((c) => {
       c.addEventListener('click', () => {
         state.mistakeLevel = c.dataset.mlevel;
-        $('mistakeLevelChips').querySelectorAll('.chip').forEach((x) => x.classList.toggle('active', x === c));
+        syncStudyControlsFromState();
         renderMistakeList();
+        saveNavState(true);
       });
     });
 
@@ -1957,7 +2556,17 @@
     }
   }
 
+  function syncQuizSetupControlsFromState() {
+    if ($('quizLevelSelect')) $('quizLevelSelect').value = state.quizLevel || 'all';
+    if ($('quizTypeSelect')) $('quizTypeSelect').value = state.quizType || 'mixed';
+    if ($('quizCountSelect')) $('quizCountSelect').value = String(state.quizCount || 20);
+  }
+
   function initQuizTab() {
+    $('quizLevelSelect').addEventListener('change', (e) => { state.quizLevel = e.target.value; saveNavState(true); });
+    $('quizTypeSelect').addEventListener('change', (e) => { state.quizType = e.target.value; saveNavState(true); });
+    $('quizCountSelect').addEventListener('change', (e) => { state.quizCount = Number(e.target.value) || 20; saveNavState(true); });
+
     $('startCustomQuizBtn').addEventListener('click', () => {
       const scope = $('quizLevelSelect').value;
       const qtype = $('quizTypeSelect').value;
@@ -2179,37 +2788,188 @@
   function initRecordsSubTabs() {
     $('recordsSubTabs').querySelectorAll('.seg-btn').forEach((b) => {
       b.addEventListener('click', () => {
-        const target = b.dataset.rtab;
-        $('recordsSubTabs').querySelectorAll('.seg-btn').forEach((x) => x.classList.toggle('active', x === b));
-        ['battle', 'quiz', 'rank'].forEach((k) => $('records-' + k).classList.toggle('hidden', k !== target));
+        applyRecordsSubTabUI(b.dataset.rtab);
+        saveNavState(true);
       });
     });
     $('refreshLeaderboardBtn').addEventListener('click', refreshRecordsTab);
     $('closeHistoryReviewBtn').addEventListener('click', () => $('historyReviewModal').classList.add('hidden'));
+    $('historyReviewModal').addEventListener('click', (e) => {
+      if (e.target === $('historyReviewModal')) $('historyReviewModal').classList.add('hidden');
+    });
     $('historySaveWrongBtn').addEventListener('click', () => {
       const n = addMistakes(state.activeHistoryWrongIds);
       showToast(n > 0 ? `已收入 ${n} 個錯題至錯題本` : '所有錯題皆已在錯題本中');
     });
   }
 
-  // ==================== BOOTSTRAP ====================
-  function registerPwa() {
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js').catch(() => {});
+  // ==================== PWA UPDATE DETECTOR & FLOATING SAVE-AND-UPDATE BUTTON ====================
+  let swRegistration = null;
+  let waitingWorker = null;
+  let remoteVersionFound = false;
+  let updateReloading = false;
+  let updateDismissedOnce = false;
+
+  function showUpdateFloat(labelText = '發現更新・儲存進度並更新') {
+    if (updateDismissedOnce) return;
+    const wrap = $('updateFloatWrap');
+    const txt = $('updateFloatText');
+    if (txt) txt.textContent = labelText;
+    if (wrap) wrap.classList.remove('hidden');
+  }
+
+  async function saveAllProgressBeforeUpdate() {
+    captureCurrentReadingAnchor();
+    const navSnap = buildNavStateSnapshot();
+    safeSet(STORAGE_KEYS.navState, JSON.stringify(navSnap));
+    safeSet(STORAGE_KEYS.theme, state.theme);
+    safeSet(STORAGE_KEYS.accent, state.accent);
+    safeSet(STORAGE_KEYS.bookmarks, JSON.stringify(Array.from(state.bookmarks)));
+    safeSet(STORAGE_KEYS.mistakes, JSON.stringify(Array.from(state.mistakes)));
+    safeSet(STORAGE_KEYS.mastered, JSON.stringify(Array.from(state.mastered)));
+    if (state.lastEstimate) safeSet(STORAGE_KEYS.lastEstimate, JSON.stringify(state.lastEstimate));
+
+    if (state.user && state.user.uid && window.ArenaCloud && ArenaCloud.flushAllStudyProgress) {
+      const flushPromise = ArenaCloud.flushAllStudyProgress(state.user, {
+        bookmarks: Array.from(state.bookmarks),
+        mistakes: Array.from(state.mistakes),
+        masteredVocab: Array.from(state.mastered),
+        lastEstimate: state.lastEstimate,
+        readingState: navSnap
+      });
+      // Safety 3.2s timeout so offline or slow networks never stall the update
+      await Promise.race([flushPromise, new Promise((resolve) => setTimeout(resolve, 3200))]);
     }
   }
 
+  async function performSaveAndUpdate() {
+    if (updateReloading) return;
+    updateReloading = true;
+    const btn = $('updateSaveReloadBtn');
+    const txt = $('updateFloatText');
+    if (btn) {
+      btn.disabled = true;
+      btn.classList.add('is-saving');
+    }
+    if (txt) txt.textContent = '正在儲存進度…';
+
+    try {
+      await saveAllProgressBeforeUpdate();
+    } catch {}
+
+    if (txt) txt.textContent = '進度已儲存，套用更新中…';
+
+    // If a new SW is waiting, tell it to activate immediately and reload on controllerchange
+    const targetWorker = waitingWorker || (swRegistration && swRegistration.waiting);
+    if (targetWorker) {
+      const fallbackTimer = setTimeout(() => window.location.reload(), 1600);
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.addEventListener('controllerchange', () => {
+          clearTimeout(fallbackTimer);
+          window.location.reload();
+        }, { once: true });
+      }
+      try { targetWorker.postMessage({ type: 'SKIP_WAITING' }); } catch { window.location.reload(); }
+      return;
+    }
+
+    // Otherwise clear outdated caches if remoteVersionFound and do a fresh reload
+    try {
+      if (swRegistration && swRegistration.update) await swRegistration.update();
+      if (remoteVersionFound && window.caches) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map((k) => caches.delete(k)));
+      }
+    } catch {}
+    window.location.reload();
+  }
+
+  async function checkRemoteVersionJson() {
+    if (navigator.onLine === false) return;
+    try {
+      const res = await fetch(`./version.json?t=${Date.now()}`, { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data && data.version && data.version !== APP_BUILD_VERSION) {
+        remoteVersionFound = true;
+        if (swRegistration && swRegistration.update) {
+          swRegistration.update().catch(() => {});
+        }
+        showUpdateFloat('發現新版本・儲存進度並更新');
+      }
+    } catch {}
+  }
+
+  function initPwaUpdater() {
+    const saveBtn = $('updateSaveReloadBtn');
+    const closeBtn = $('dismissUpdateFloatBtn');
+    if (saveBtn) saveBtn.addEventListener('click', performSaveAndUpdate);
+    if (closeBtn) {
+      closeBtn.addEventListener('click', () => {
+        updateDismissedOnce = true;
+        $('updateFloatWrap').classList.add('hidden');
+      });
+    }
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').then((reg) => {
+        swRegistration = reg;
+
+        if (reg.waiting && navigator.serviceWorker.controller) {
+          waitingWorker = reg.waiting;
+          showUpdateFloat('發現新版本・儲存進度並更新');
+        }
+
+        reg.addEventListener('updatefound', () => {
+          const installing = reg.installing;
+          if (!installing) return;
+          installing.addEventListener('statechange', () => {
+            if (installing.state === 'installed' && navigator.serviceWorker.controller) {
+              waitingWorker = installing;
+              updateDismissedOnce = false;
+              showUpdateFloat('發現新版本・儲存進度並更新');
+            }
+          });
+        });
+      }).catch(() => {});
+    }
+
+    // Check version on startup (delayed), when returning to app, and every 15 minutes
+    setTimeout(checkRemoteVersionJson, 3500);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') {
+        if (swRegistration && swRegistration.update) swRegistration.update().catch(() => {});
+        checkRemoteVersionJson();
+      }
+    });
+    setInterval(() => {
+      if (swRegistration && swRegistration.update) swRegistration.update().catch(() => {});
+      checkRemoteVersionJson();
+    }, 15 * 60 * 1000);
+  }
+
+  // ==================== BOOTSTRAP ====================
   document.addEventListener('DOMContentLoaded', () => {
     initDataBank();
     initTheme();
     initNav();
-    initAuth();
     initBattleSetup();
     initStudyTab();
     initQuizTab();
     initRecordsSubTabs();
+    initReadingMemoryListeners();
     updateStudyBadges();
-    renderVocabList();
-    registerPwa();
+
+    // Restore exact last reading position / tab / level (e.g. C1) before rendering default
+    const savedNav = safeJsonGet(STORAGE_KEYS.navState, null);
+    if (savedNav) {
+      applySavedNavState(savedNav, true);
+    } else {
+      syncStudyControlsFromState();
+      renderVocabList();
+    }
+
+    initAuth();
+    initPwaUpdater();
   });
 })();

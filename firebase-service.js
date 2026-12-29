@@ -170,7 +170,8 @@
         mistakes: Array.isArray(u.mistakes) ? u.mistakes : null,
         bookmarks: Array.isArray(u.bookmarks) ? u.bookmarks : null,
         masteredVocab: Array.isArray(u.masteredVocab) ? u.masteredVocab : null,
-        lastEstimate: u.lastEstimate || null
+        lastEstimate: u.lastEstimate || null,
+        readingState: (u.readingState && typeof u.readingState === 'object') ? u.readingState : null
       };
     },
 
@@ -215,9 +216,26 @@
           mistakes: Array.isArray(u.mistakes) ? u.mistakes : null,
           bookmarks: Array.isArray(u.bookmarks) ? u.bookmarks : null,
           masteredVocab: Array.isArray(u.masteredVocab) ? u.masteredVocab : null,
-          lastEstimate: u.lastEstimate || null
+          lastEstimate: u.lastEstimate || null,
+          readingState: (u.readingState && typeof u.readingState === 'object') ? u.readingState : null
         };
       } catch { return null; }
+    },
+
+    async flushAllStudyProgress(user, payload) {
+      if (!db || !user || !user.uid || !payload) return false;
+      try {
+        const patch = {
+          lastSeen: Date.now()
+        };
+        if (Array.isArray(payload.bookmarks)) patch.bookmarks = payload.bookmarks;
+        if (Array.isArray(payload.mistakes)) patch.mistakes = payload.mistakes;
+        if (Array.isArray(payload.masteredVocab)) patch.masteredVocab = payload.masteredVocab;
+        if (payload.lastEstimate) patch.lastEstimate = payload.lastEstimate;
+        if (payload.readingState) patch.readingState = payload.readingState;
+        await db.ref(`users/${user.uid}`).update(patch);
+        return true;
+      } catch { return false; }
     },
 
     // ==================== FRIENDS ====================

@@ -18,6 +18,7 @@
   --accent-hover: #142537;
   --accent-soft: #E9EFF4;
   --accent-text: #1E354D;
+  --btn-primary-text: #FCFBF8;
 
   --shu: #B33E2E;
   --shu-soft: #F9ECEA;
@@ -60,6 +61,7 @@
   --accent-hover: #93B7E0;
   --accent-soft: rgba(123, 164, 212, 0.14);
   --accent-text: #9FC0E6;
+  --btn-primary-text: #0E1114;
 
   --shu: #DF6C5C;
   --shu-soft: rgba(223, 108, 92, 0.14);
@@ -81,6 +83,311 @@
   --nav-bg: rgba(23, 26, 30, 0.96);
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25);
   --shadow-md: 0 10px 32px rgba(0, 0, 0, 0.45);
+}
+
+/* ==================== 8 HAND-DRAWN THEMES ==================== */
+/* 1. 宇宙 (Cosmos — Hand-Drawn Celestial Star Chart) */
+[data-theme="cosmos"] {
+  --bg: #0B1220;
+  --surface: rgba(17, 27, 45, 0.90);
+  --surface-subtle: rgba(24, 38, 62, 0.88);
+  --border: #2A3F61;
+  --border-strong: #415F8F;
+  --text: #F2EEE4;
+  --text-secondary: #CCD4E2;
+  --muted: #8FA2BD;
+
+  --accent: #E5B85C;
+  --accent-hover: #F0C872;
+  --accent-soft: rgba(229, 184, 92, 0.15);
+  --accent-text: #F2CA74;
+  --btn-primary-text: #0B1220;
+
+  --shu: #E27462;
+  --shu-soft: rgba(226, 116, 98, 0.15);
+  --shu-border: rgba(226, 116, 98, 0.36);
+
+  --matcha: #5EB48B;
+  --matcha-soft: rgba(94, 180, 139, 0.15);
+  --matcha-border: rgba(94, 180, 139, 0.36);
+
+  --ochre: #E5B85C;
+  --ochre-soft: rgba(229, 184, 92, 0.14);
+  --ochre-border: rgba(229, 184, 92, 0.36);
+
+  --topbar-bg: rgba(11, 18, 32, 0.88);
+  --nav-bg: rgba(15, 24, 41, 0.94);
+  --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.28);
+  --shadow-md: 0 12px 34px rgba(0, 0, 0, 0.5);
+}
+
+/* 2. 草地 (Meadow — Hand-Drawn Watercolor Grass & Breeze) */
+[data-theme="meadow"] {
+  --bg: #EEF4E7;
+  --surface: rgba(252, 253, 249, 0.93);
+  --surface-subtle: #E3EDE0;
+  --border: #C7D8BE;
+  --border-strong: #A3BD97;
+  --text: #1C2B20;
+  --text-secondary: #3C5040;
+  --muted: #617665;
+
+  --accent: #2D6847;
+  --accent-hover: #215136;
+  --accent-soft: #DFEEE3;
+  --accent-text: #225438;
+  --btn-primary-text: #FAFDF7;
+
+  --shu: #BA4A36;
+  --shu-soft: #F9ECE8;
+  --shu-border: #E4BBB2;
+
+  --matcha: #2D6847;
+  --matcha-soft: #E1F0E6;
+  --matcha-border: #A9CEB6;
+
+  --ochre: #B5781E;
+  --ochre-soft: #F9F0DE;
+  --ochre-border: #E2C695;
+
+  --topbar-bg: rgba(238, 244, 231, 0.90);
+  --nav-bg: rgba(250, 253, 247, 0.94);
+  --shadow-sm: 0 2px 4px rgba(29, 44, 33, 0.05);
+  --shadow-md: 0 10px 28px rgba(29, 44, 33, 0.10);
+}
+
+/* 3. 諾雅方舟 (Noah's Ark — Hand-Drawn Maritime Ink & Olive Parchment) */
+[data-theme="ark"] {
+  --bg: #F2ECE0;
+  --surface: rgba(252, 249, 242, 0.94);
+  --surface-subtle: #E7DFCE;
+  --border: #D2C5AC;
+  --border-strong: #B4A080;
+  --text: #212428;
+  --text-secondary: #464B51;
+  --muted: #706B61;
+
+  --accent: #1F4F6E;
+  --accent-hover: #163C55;
+  --accent-soft: #E1EBF0;
+  --accent-text: #1A425C;
+  --btn-primary-text: #FCF9F2;
+
+  --shu: #B0422F;
+  --shu-soft: #F8EAE6;
+  --shu-border: #E2B8AE;
+
+  --matcha: #3A6949;
+  --matcha-soft: #E7F1EA;
+  --matcha-border: #B3CEBC;
+
+  --ochre: #9C5E26;
+  --ochre-soft: #F6ECDF;
+  --ochre-border: #DEC19B;
+
+  --topbar-bg: rgba(242, 236, 224, 0.91);
+  --nav-bg: rgba(251, 248, 240, 0.95);
+  --shadow-sm: 0 2px 4px rgba(34, 36, 40, 0.05);
+  --shadow-md: 0 10px 28px rgba(34, 36, 40, 0.10);
+}
+
+/* 4. 黑洞 (Black Hole — Obsidian Event Horizon & Amber Accretion Disk) */
+[data-theme="blackhole"] {
+  --bg: #08090C;
+  --surface: rgba(16, 18, 23, 0.90);
+  --surface-subtle: rgba(25, 28, 35, 0.90);
+  --border: #2C2F39;
+  --border-strong: #4A433D;
+  --text: #F4EFE6;
+  --text-secondary: #CEC6B9;
+  --muted: #91897E;
+
+  --accent: #E28A3B;
+  --accent-hover: #EE9B50;
+  --accent-soft: rgba(226, 138, 59, 0.16);
+  --accent-text: #F4B36A;
+  --btn-primary-text: #0D0906;
+
+  --shu: #E26956;
+  --shu-soft: rgba(226, 105, 86, 0.15);
+  --shu-border: rgba(226, 105, 86, 0.36);
+
+  --matcha: #5CA981;
+  --matcha-soft: rgba(92, 169, 129, 0.14);
+  --matcha-border: rgba(92, 169, 129, 0.34);
+
+  --ochre: #F2B866;
+  --ochre-soft: rgba(242, 184, 102, 0.14);
+  --ochre-border: rgba(242, 184, 102, 0.36);
+
+  --topbar-bg: rgba(8, 9, 12, 0.90);
+  --nav-bg: rgba(14, 16, 20, 0.95);
+  --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.34);
+  --shadow-md: 0 12px 36px rgba(0, 0, 0, 0.58);
+}
+
+/* 5. 花園 (Garden — Hand-Drawn Botanical Rose & Sage Sketchbook) */
+[data-theme="garden"] {
+  --bg: #FAF3EB;
+  --surface: rgba(255, 252, 248, 0.94);
+  --surface-subtle: #F2E6DA;
+  --border: #E0CEC0;
+  --border-strong: #C6AD9A;
+  --text: #291F1E;
+  --text-secondary: #53423F;
+  --muted: #826E69;
+
+  --accent: #A6463E;
+  --accent-hover: #8C3730;
+  --accent-soft: #F6E5E2;
+  --accent-text: #8F3831;
+  --btn-primary-text: #FFFBF7;
+
+  --shu: #B63D34;
+  --shu-soft: #F9E8E6;
+  --shu-border: #E5B6B1;
+
+  --matcha: #3D6D52;
+  --matcha-soft: #E8F2EC;
+  --matcha-border: #B2CFC0;
+
+  --ochre: #B57A29;
+  --ochre-soft: #F9EFE0;
+  --ochre-border: #E2C69C;
+
+  --topbar-bg: rgba(250, 243, 235, 0.91);
+  --nav-bg: rgba(255, 252, 248, 0.95);
+  --shadow-sm: 0 2px 4px rgba(41, 31, 30, 0.04);
+  --shadow-md: 0 10px 28px rgba(41, 31, 30, 0.09);
+}
+
+/* 6. 圖書館 (Library — Antique Study, Warm Brass Lamp & Leather Folios) */
+[data-theme="library"] {
+  --bg: #18130F;
+  --surface: rgba(31, 24, 19, 0.93);
+  --surface-subtle: rgba(43, 34, 27, 0.92);
+  --border: #413226;
+  --border-strong: #5F4937;
+  --text: #F2E9D8;
+  --text-secondary: #D0C2AB;
+  --muted: #9A8873;
+
+  --accent: #D6A456;
+  --accent-hover: #E3B56C;
+  --accent-soft: rgba(214, 164, 86, 0.16);
+  --accent-text: #E9BC73;
+  --btn-primary-text: #18130F;
+
+  --shu: #D46656;
+  --shu-soft: rgba(212, 102, 86, 0.16);
+  --shu-border: rgba(212, 102, 86, 0.36);
+
+  --matcha: #68A87E;
+  --matcha-soft: rgba(104, 168, 126, 0.15);
+  --matcha-border: rgba(104, 168, 126, 0.35);
+
+  --ochre: #D6A456;
+  --ochre-soft: rgba(214, 164, 86, 0.14);
+  --ochre-border: rgba(214, 164, 86, 0.36);
+
+  --topbar-bg: rgba(24, 19, 15, 0.91);
+  --nav-bg: rgba(29, 23, 18, 0.96);
+  --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 12px 34px rgba(0, 0, 0, 0.52);
+}
+
+/* 7. 木頭 (Wood — Hand-Planed Hinoki & Cedar Grain Sketchbook) */
+[data-theme="wood"] {
+  --bg: #EFE3D2;
+  --surface: rgba(251, 246, 238, 0.93);
+  --surface-subtle: #E5D6C1;
+  --border: #CFBA9D;
+  --border-strong: #B19672;
+  --text: #2A1E15;
+  --text-secondary: #4F3C2C;
+  --muted: #79624C;
+
+  --accent: #7D4925;
+  --accent-hover: #64381B;
+  --accent-soft: #EDE0D1;
+  --accent-text: #683A1B;
+  --btn-primary-text: #FBF6EE;
+
+  --shu: #B1452F;
+  --shu-soft: #F7EAE4;
+  --shu-border: #DFB5A8;
+
+  --matcha: #3D5E45;
+  --matcha-soft: #E6EFE7;
+  --matcha-border: #B2C9B7;
+
+  --ochre: #9A6623;
+  --ochre-soft: #F5EBD8;
+  --ochre-border: #DABF92;
+
+  --topbar-bg: rgba(239, 227, 210, 0.91);
+  --nav-bg: rgba(250, 245, 236, 0.95);
+  --shadow-sm: 0 2px 4px rgba(42, 30, 21, 0.05);
+  --shadow-md: 0 10px 28px rgba(42, 30, 21, 0.11);
+}
+
+/* 8. 白天 (Daylight — Crisp Morning Sunbeams & Hand-Sketched Clouds) */
+[data-theme="daylight"] {
+  --bg: #EFF6FC;
+  --surface: rgba(253, 254, 255, 0.94);
+  --surface-subtle: #E3EFF9;
+  --border: #C6DCF0;
+  --border-strong: #9BBDDD;
+  --text: #17283A;
+  --text-secondary: #3A5168;
+  --muted: #627B93;
+
+  --accent: #1E5C94;
+  --accent-hover: #164875;
+  --accent-soft: #DCEBF8;
+  --accent-text: #174B7A;
+  --btn-primary-text: #F8FBFF;
+
+  --shu: #BF4636;
+  --shu-soft: #FAECE9;
+  --shu-border: #E5B9B2;
+
+  --matcha: #2C6E52;
+  --matcha-soft: #E5F3EC;
+  --matcha-border: #AED3C2;
+
+  --ochre: #C27E1B;
+  --ochre-soft: #FBF1DF;
+  --ochre-border: #E6C995;
+
+  --topbar-bg: rgba(239, 246, 252, 0.91);
+  --nav-bg: rgba(252, 254, 255, 0.95);
+  --shadow-sm: 0 2px 4px rgba(23, 40, 58, 0.04);
+  --shadow-md: 0 10px 28px rgba(23, 40, 58, 0.09);
+}
+
+/* Hand-drawn backdrop art layer */
+.theme-art-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.theme-art-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* Subtle organic sketched framing on hand-drawn themes */
+[data-handdrawn="true"] .surface-card,
+[data-handdrawn="true"] .vocab-card-rich,
+[data-handdrawn="true"] .metric-box {
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border-radius: 13px 11px 14px 12px;
 }
 
 html, body {
@@ -119,13 +426,15 @@ button, a, input, select, textarea {
 }
 
 .app-shell {
+  position: relative;
+  z-index: 1;
   max-width: 660px;
   width: 100%;
   margin: 0 auto;
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
-  padding-bottom: calc(82px + env(safe-area-inset-bottom));
+  padding-bottom: calc(84px + env(safe-area-inset-bottom));
 }
 
 /* ==================== TOPBAR ==================== */
@@ -411,9 +720,8 @@ button, a, input, select, textarea {
 
 .btn-primary {
   background: var(--accent);
-  color: #FCFBF8;
+  color: var(--btn-primary-text, #FCFBF8);
 }
-[data-theme="dark"] .btn-primary { color: #0E1114; }
 .btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
 
 .btn-secondary {
@@ -517,13 +825,15 @@ button, a, input, select, textarea {
   height: 13px;
 }
 
-.bookmark-btn.is-saved {
+.bookmark-btn.is-saved,
+.bookmark-btn.active {
   background: var(--ochre-soft);
   border-color: var(--ochre-border);
   color: var(--ochre);
 }
 
-.bookmark-btn.is-saved .svg-icon {
+.bookmark-btn.is-saved .svg-icon,
+.bookmark-btn.active .svg-icon {
   fill: currentColor;
 }
 
@@ -594,9 +904,8 @@ button, a, input, select, textarea {
 .chip.active {
   background: var(--accent);
   border-color: var(--accent);
-  color: #FCFBF8;
+  color: var(--btn-primary-text, #FCFBF8);
 }
-[data-theme="dark"] .chip.active { color: #0E1114; }
 
 /* ==================== FORM INPUTS ==================== */
 .field-label {
@@ -652,7 +961,6 @@ button, a, input, select, textarea {
 .badge-matcha { background: var(--matcha-soft); color: var(--matcha); border-color: var(--matcha-border); }
 .badge-ochre { background: var(--ochre-soft); color: var(--ochre); border-color: var(--ochre-border); }
 .badge-shu { background: var(--shu-soft); color: var(--shu); border-color: var(--shu-border); }
-.badge-violet { background: var(--violet-soft); color: var(--violet); border-color: var(--violet-border); }
 
 /* ==================== METRIC GRID ==================== */
 .metric-grid {
@@ -800,7 +1108,8 @@ button, a, input, select, textarea {
   gap: 9px;
 }
 
-.option-btn {
+.option-btn,
+.opt-btn {
   display: flex;
   align-items: flex-start;
   gap: 12px;
@@ -822,13 +1131,15 @@ button, a, input, select, textarea {
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .option-btn:hover:not(:disabled) {
+  .option-btn:hover:not(:disabled),
+  .opt-btn:hover:not(:disabled) {
     border-color: var(--accent);
     background: var(--accent-soft);
   }
 }
 
-.option-btn:disabled { cursor: default; }
+.option-btn:disabled,
+.opt-btn:disabled { cursor: default; }
 
 .opt-letter {
   width: 24px;
@@ -845,31 +1156,37 @@ button, a, input, select, textarea {
   margin-top: 1px;
 }
 
-.option-btn.selected {
+.option-btn.selected,
+.opt-btn.selected {
   border-color: var(--accent);
   background: var(--accent-soft);
 }
-.option-btn.selected .opt-letter {
+.option-btn.selected .opt-letter,
+.opt-btn.selected .opt-letter {
   background: var(--accent);
   border-color: var(--accent);
-  color: #FCFBF8;
+  color: var(--btn-primary-text, #FCFBF8);
 }
 
-.option-btn.correct {
+.option-btn.correct,
+.opt-btn.correct {
   border-color: var(--matcha);
   background: var(--matcha-soft);
 }
-.option-btn.correct .opt-letter {
+.option-btn.correct .opt-letter,
+.opt-btn.correct .opt-letter {
   background: var(--matcha);
   border-color: var(--matcha);
   color: #FCFBF8;
 }
 
-.option-btn.wrong {
+.option-btn.wrong,
+.opt-btn.wrong {
   border-color: var(--shu);
   background: var(--shu-soft);
 }
-.option-btn.wrong .opt-letter {
+.option-btn.wrong .opt-letter,
+.opt-btn.wrong .opt-letter {
   background: var(--shu);
   border-color: var(--shu);
   color: #FCFBF8;
@@ -1191,7 +1508,8 @@ button, a, input, select, textarea {
 /* ==================== LEXICON 12K ARENA EXTENSIONS ==================== */
 .brand-seal {
   background: var(--accent);
-  color: #F5F2EB;
+  border-color: var(--accent);
+  color: var(--btn-primary-text, #F5F2EB);
   font-family: var(--font-serif);
   font-weight: 700;
   letter-spacing: -0.04em;
@@ -1495,4 +1813,480 @@ button, a, input, select, textarea {
 
 .level-accordion[open] .level-chevron {
   transform: rotate(180deg);
+}
+
+/* ==================== ORGANIZED UI & COLLAPSIBLE DRAWERS ==================== */
+.page-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.compact-card {
+  padding: 13px 14px;
+}
+
+.theme-chip {
+  padding: 0 10px;
+  gap: 5px;
+  max-width: 112px;
+}
+
+.theme-chip-icon {
+  display: inline-flex;
+  align-items: center;
+  color: var(--accent-text);
+}
+
+.theme-chip-icon .svg-icon {
+  width: 15px;
+  height: 15px;
+}
+
+.study-quick-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.sm-chip {
+  height: 32px;
+  padding: 0 9px;
+  font-size: 11.5px;
+  gap: 4px;
+}
+
+.sm-chip .svg-icon {
+  width: 14px;
+  height: 14px;
+}
+
+.sm-chip.is-active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+
+/* Collapsible Configuration Drawers */
+.config-drawer {
+  padding: 13px 15px;
+}
+
+.config-drawer-head {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.config-drawer-head::-webkit-details-marker {
+  display: none;
+}
+
+.config-drawer-title {
+  font-family: var(--font-serif);
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.config-summary-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 6px;
+}
+
+.drawer-chevron {
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  transition: transform 0.18s ease;
+  flex-shrink: 0;
+}
+
+.config-drawer[open] .drawer-chevron {
+  transform: rotate(180deg);
+}
+
+.config-drawer-body {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--border);
+}
+
+.inline-drawer {
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 9px 12px;
+}
+
+.inline-drawer-summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  cursor: pointer;
+  user-select: none;
+}
+
+.inline-drawer-summary::-webkit-details-marker {
+  display: none;
+}
+
+.inline-drawer-summary .svg-icon {
+  width: 15px;
+  height: 15px;
+  color: var(--muted);
+  transition: transform 0.18s ease;
+}
+
+.inline-drawer[open] .inline-drawer-summary .svg-icon {
+  transform: rotate(180deg);
+}
+
+/* Search bar with clear button */
+.search-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.search-input-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.search-icon {
+  position: absolute;
+  left: 11px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 15px;
+  height: 15px;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.search-input {
+  padding-left: 34px;
+  padding-right: 34px;
+  min-height: 40px;
+  font-size: 14.5px;
+}
+
+.search-clear-btn {
+  position: absolute;
+  right: 7px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.search-clear-btn:hover {
+  color: var(--text);
+  background: var(--surface);
+}
+
+.search-clear-btn .svg-icon {
+  width: 14px;
+  height: 14px;
+}
+
+/* Friend & History Rows (Previously Unstyled) */
+.friend-row,
+.history-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 12px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.history-row {
+  cursor: pointer;
+}
+
+.history-row:hover {
+  border-color: var(--accent);
+}
+
+/* Expandable Deep Study Drawer inside Vocab Cards */
+.vocab-deep-details {
+  border-top: 1px dashed var(--border);
+  padding-top: 7px;
+  margin-top: 2px;
+}
+
+.vocab-deep-summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent-text);
+  cursor: pointer;
+  user-select: none;
+}
+
+.vocab-deep-summary::-webkit-details-marker {
+  display: none;
+}
+
+.vocab-deep-summary .svg-icon {
+  width: 14px;
+  height: 14px;
+  transition: transform 0.16s ease;
+}
+
+.vocab-deep-details[open] .vocab-deep-summary .svg-icon {
+  transform: rotate(180deg);
+}
+
+.vocab-deep-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+/* Pronunciation Button Active Feedback */
+.speak-mini-btn .svg-icon {
+  width: 13px;
+  height: 13px;
+}
+
+.speak-mini-btn.is-playing {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+/* ==================== HAND-DRAWN THEME STUDIO GRID ==================== */
+.theme-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.theme-card {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  border-radius: 11px;
+  border: 1.5px solid var(--border);
+  background: var(--surface-subtle);
+  overflow: hidden;
+  cursor: pointer;
+  text-align: left;
+  transition: transform 0.14s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.theme-card:hover {
+  border-color: var(--accent);
+}
+
+.theme-card:active {
+  transform: scale(0.98);
+}
+
+.theme-card.active {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+
+.theme-card-preview {
+  position: relative;
+  width: 100%;
+  height: 70px;
+  overflow: hidden;
+  border-bottom: 1px solid var(--border);
+}
+
+.theme-card-preview svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.theme-active-check {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--btn-primary-text, #FCFBF8);
+  display: grid;
+  place-items: center;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+}
+
+.theme-active-check .svg-icon {
+  width: 13px;
+  height: 13px;
+  stroke-width: 2.5;
+}
+
+.theme-card-meta {
+  padding: 8px 10px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.theme-card-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.theme-card-name {
+  font-family: var(--font-serif);
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.theme-card-sub {
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.theme-swatches {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.theme-swatch-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1px solid rgba(128, 128, 128, 0.3);
+}
+
+/* ==================== BOTTOM-RIGHT FLOATING UPDATE BUTTON ==================== */
+.update-float-wrap {
+  position: fixed;
+  right: 14px;
+  bottom: calc(74px + env(safe-area-inset-bottom));
+  z-index: 90;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1.5px solid var(--accent);
+  box-shadow: var(--shadow-md);
+  animation: updateFloatIn 0.26s ease;
+}
+
+@keyframes updateFloatIn {
+  from { opacity: 0; transform: translateY(10px) scale(0.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.update-float-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 0 13px;
+  border-radius: 999px;
+  border: none;
+  background: var(--accent);
+  color: var(--btn-primary-text, #FCFBF8);
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s ease, transform 0.12s ease;
+}
+
+.update-float-btn:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+
+.update-float-btn:active {
+  transform: scale(0.97);
+}
+
+.update-float-btn:disabled {
+  opacity: 0.7;
+  cursor: wait;
+}
+
+.update-float-btn .svg-icon {
+  width: 15px;
+  height: 15px;
+}
+
+.update-float-btn.is-saving .svg-icon {
+  animation: spinIcon 0.9s linear infinite;
+}
+
+@keyframes spinIcon {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.update-float-close {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.update-float-close:hover {
+  color: var(--text);
+  background: var(--surface-subtle);
+}
+
+.update-float-close .svg-icon {
+  width: 14px;
+  height: 14px;
+}
+
+@media (max-width: 420px) {
+  .brand-sub { display: none; }
+  .theme-chip { padding: 0 8px; }
+  .update-float-wrap { right: 10px; }
 }
