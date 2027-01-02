@@ -4,7 +4,7 @@
 
   const $ = (id) => document.getElementById(id);
 
-  const APP_BUILD_VERSION = '2027.01.02-v8';
+  const APP_BUILD_VERSION = '2027.01.02-v9';
 
   const STORAGE_KEYS = {
     user: 'lexicon_arena_user_v1',
@@ -2860,15 +2860,26 @@
   let swRegistration = null;
   let waitingWorker = null;
   let remoteVersionFound = false;
+  let remoteVersionStr = '';
   let updateReloading = false;
   let updateDismissedOnce = false;
 
   function showUpdateFloat(labelText = '發現更新・儲存進度並更新') {
-    if (updateDismissedOnce) return;
+    if (updateDismissedOnce || updateReloading) return;
     const wrap = $('updateFloatWrap');
     const txt = $('updateFloatText');
     if (txt) txt.textContent = labelText;
     if (wrap) wrap.classList.remove('hidden');
+  }
+
+  function hardReloadWithCacheBust() {
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set('_u', String(Date.now()));
+      window.location.replace(url.toString());
+    } catch {
+      window.location.reload();
+    }
   }
 
   async function saveAllProgressBeforeUpdate() {
@@ -2895,6 +2906,20 @@
     }
   }
 
+  async function waitForInstallingWorker(reg, timeoutMs = 2500) {
+    const installing = reg && reg.installing;
+    if (!installing) return reg ? reg.waiting : null;
+    return await new Promise((resolve) => {
+      const timer = setTimeout(() => resolve(reg.waiting || null), timeoutMs);
+      installing.addEventListener('statechange', () => {
+        if (installing.state === 'installed' || installing.state === 'redundant') {
+          clearTimeout(timer);
+          resolve(reg.waiting || (installing.state === 'installed' ? installing : null));
+        }
+      });
+    });
+  }
+
   async function performSaveAndUpdate() {
     if (updateReloading) return;
     updateReloading = true;
@@ -2912,29 +2937,74 @@
 
     if (txt) txt.textContent = '進度已儲存，套用更新中…';
 
-    // If a new SW is waiting, tell it to activate immediately and reload on controllerchange
-    const targetWorker = waitingWorker || (swRegistration && swRegistration.waiting);
-    if (targetWorker) {
-      const fallbackTimer = setTimeout(() => window.location.reload(), 1600);
-      if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.addEventListener('controllerchange', () => {
-          clearTimeout(fallbackTimer);
-          window.location.reload();
-        }, { once: true });
-      }
-      try { targetWorker.postMessage({ type: 'SKIP_WAITING' }); } catch { window.location.reload(); }
-      return;
-    }
-
-    // Otherwise clear outdated caches if remoteVersionFound and do a fresh reload
+    // Track update attempts in sessionStorage to detect and break any stale SW loop
+    let prevAttemptCount = 0;
     try {
-      if (swRegistration && swRegistration.update) await swRegistration.update();
-      if (remoteVersionFound && window.caches) {
+      const prev = JSON.parse(sessionStorage.getItem('lexicon_update_attempt_v1') || 'null');
+      if (prev && prev.target && prev.target === (remoteVersionStr || 'sw')) {
+        prevAttemptCount = Number(prev.count) || 0;
+      }
+      sessionStorage.setItem('lexicon_update_attempt_v1', JSON.stringify({
+        target: remoteVersionStr || 'sw',
+        from: APP_BUILD_VERSION,
+        count: prevAttemptCount + 1,
+        ts: Date.now()
+      }));
+    } catch {}
+
+    // Always clear outdated caches so reload can never pull stale app shell
+    try {
+      if (window.caches) {
         const keys = await caches.keys();
         await Promise.all(keys.map((k) => caches.delete(k)));
       }
     } catch {}
-    window.location.reload();
+
+    // If a previous attempt didn't advance the version, force unregister SW to guarantee clean fetch
+    if (prevAttemptCount >= 1 && 'serviceWorker' in navigator) {
+      try {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map((r) => r.unregister()));
+      } catch {}
+      hardReloadWithCacheBust();
+      return;
+    }
+
+    // Check for latest SW & wait briefly if currently installing
+    if (swRegistration && swRegistration.update) {
+      try { await Promise.race([swRegistration.update(), new Promise((r) => setTimeout(r, 1500))]); } catch {}
+    }
+    let targetWorker = waitingWorker || (swRegistration && swRegistration.waiting);
+    if (!targetWorker && swRegistration && swRegistration.installing) {
+      targetWorker = await waitForInstallingWorker(swRegistration, 2500);
+    }
+
+    if (targetWorker) {
+      let reloaded = false;
+      const doReload = () => {
+        if (reloaded) return;
+        reloaded = true;
+        hardReloadWithCacheBust();
+      };
+      const fallbackTimer = setTimeout(doReload, 1800);
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.addEventListener('controllerchange', () => {
+          clearTimeout(fallbackTimer);
+          doReload();
+        }, { once: true });
+      }
+      try { targetWorker.postMessage({ type: 'SKIP_WAITING' }); } catch { doReload(); }
+      return;
+    }
+
+    // No waiting SW (e.g. direct HTTP update or first SW update) — force fresh reload with cache-buster
+    if ('serviceWorker' in navigator && remoteVersionFound) {
+      try {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map((r) => r.unregister()));
+      } catch {}
+    }
+    hardReloadWithCacheBust();
   }
 
   async function checkRemoteVersionJson() {
@@ -2945,15 +3015,34 @@
       const data = await res.json();
       if (data && data.version && data.version !== APP_BUILD_VERSION) {
         remoteVersionFound = true;
+        remoteVersionStr = String(data.version);
         if (swRegistration && swRegistration.update) {
           swRegistration.update().catch(() => {});
         }
         showUpdateFloat('發現新版本・儲存進度並更新');
+      } else {
+        // Version matches — clear any pending update marker
+        try {
+          const prev = JSON.parse(sessionStorage.getItem('lexicon_update_attempt_v1') || 'null');
+          if (prev && prev.from && prev.from !== APP_BUILD_VERSION) {
+            sessionStorage.removeItem('lexicon_update_attempt_v1');
+            showToast(`已成功更新至最新版本（${APP_BUILD_VERSION}）`);
+          }
+        } catch {}
       }
     } catch {}
   }
 
   function initPwaUpdater() {
+    // Strip one-time cache-busting query param from URL bar cleanly
+    try {
+      const curUrl = new URL(window.location.href);
+      if (curUrl.searchParams.has('_u')) {
+        curUrl.searchParams.delete('_u');
+        window.history.replaceState(null, '', curUrl.pathname + curUrl.search + curUrl.hash);
+      }
+    } catch {}
+
     const saveBtn = $('updateSaveReloadBtn');
     const closeBtn = $('dismissUpdateFloatBtn');
     if (saveBtn) saveBtn.addEventListener('click', performSaveAndUpdate);
@@ -2965,7 +3054,7 @@
     }
 
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js').then((reg) => {
+      navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then((reg) => {
         swRegistration = reg;
 
         if (reg.waiting && navigator.serviceWorker.controller) {

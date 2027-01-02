@@ -1,23 +1,29 @@
-const CACHE_NAME = 'lexicon-arena-v8';
-const ASSETS = [
+const CACHE_NAME = 'lexicon-arena-v9';
+const ASSET_VER = '2027.01.02-v9';
+const CORE_ASSETS = [
   './',
   './index.html',
-  './styles.css',
-  './themes.js',
-  './firebase-service.js',
-  './app.js',
+  `./styles.css?v=${ASSET_VER}`,
+  `./themes.js?v=${ASSET_VER}`,
+  `./firebase-service.js?v=${ASSET_VER}`,
+  `./app.js?v=${ASSET_VER}`,
   './manifest.json',
-  './icon.svg',
-  './data/test-bank.js',
-  './data/curriculum-data.js',
-  './data/band-7k-8k.js',
-  './data/band-8k-10k.js',
-  './data/band-7k-10k-generated.js'
+  './icon.svg'
 ];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)).catch(() => {})
+    caches.open(CACHE_NAME).then(async (cache) => {
+      await Promise.all(
+        CORE_ASSETS.map(async (asset) => {
+          try {
+            const req = new Request(asset, { cache: 'reload' });
+            const res = await fetch(req);
+            if (res && res.ok) await cache.put(asset, res.clone());
+          } catch {}
+        })
+      );
+    })
   );
   // Do NOT auto skipWaiting: let the UI prompt the user to save progress and update cleanly.
 });
@@ -32,9 +38,8 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
       Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-    )
+    ).then(() => self.clients.claim())
   );
-  self.clients.claim();
 });
 
 self.addEventListener('fetch', (event) => {
@@ -43,14 +48,40 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== location.origin) return;
 
-  // Always check version.json directly against network so update detection is never stale
-  if (url.pathname.endsWith('/version.json') || url.pathname.endsWith('version.json')) {
-    event.respondWith(fetch(req, { cache: 'no-store' }).catch(() => caches.match(req)));
+  // Never cache Firebase Hosting internal init scripts
+  if (url.pathname.startsWith('/__/')) return;
+
+  // Always check version.json and sw.js directly against network so update detection is never stale
+  if (
+    url.pathname.endsWith('/version.json') ||
+    url.pathname.endsWith('version.json') ||
+    url.pathname.endsWith('/sw.js') ||
+    url.pathname.endsWith('sw.js')
+  ) {
+    event.respondWith(fetch(req.url, { cache: 'no-store' }).catch(() => caches.match(req)));
     return;
   }
 
+  // Navigation requests (HTML): always revalidate against network, store under clean URL without _u
+  if (req.mode === 'navigate') {
+    const cleanUrl = url.origin + url.pathname;
+    event.respondWith(
+      fetch(req.url, { cache: 'no-cache' })
+        .then((res) => {
+          if (res && res.status === 200) {
+            const clone = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(cleanUrl, clone)).catch(() => {});
+          }
+          return res;
+        })
+        .catch(() => caches.match(cleanUrl).then((r) => r || caches.match('./index.html') || caches.match('./')))
+    );
+    return;
+  }
+
+  // Static app assets & data: network-first with HTTP revalidation, offline cache fallback
   event.respondWith(
-    fetch(req)
+    fetch(req.url, { cache: 'no-cache' })
       .then((res) => {
         if (res && res.status === 200) {
           const clone = res.clone();
@@ -58,6 +89,6 @@ self.addEventListener('fetch', (event) => {
         }
         return res;
       })
-      .catch(() => caches.match(req))
+      .catch(() => caches.match(req, { ignoreSearch: true }))
   );
 });

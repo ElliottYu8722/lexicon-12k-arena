@@ -1,5 +1,5 @@
 {
-  "version": "2027.01.02-v8",
-  "cache": "lexicon-arena-v8",
-  "notes": "章節測驗新增題型選擇彈窗，可自由選擇語境選擇、頭尾拼字或綜合混合"
+  "version": "2027.01.02-v9",
+  "cache": "lexicon-arena-v9",
+  "notes": "修復 PWA 儲存並更新按鈕遭 1 小時 HTTP 快取卡住重複跳出的問題，全面改為 no-cache 驗證、資源版號與快取清除重載"
 }
