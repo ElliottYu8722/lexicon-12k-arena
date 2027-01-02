@@ -4,8 +4,8 @@
 
   const $ = (id) => document.getElementById(id);
 
-  const APP_BUILD_VERSION = '2027.01.02-v12';
-  const OFFLINE_CACHE_NAME = 'lexicon-arena-v12';
+  const APP_BUILD_VERSION = '2027.01.02-v13';
+  const OFFLINE_CACHE_NAME = 'lexicon-arena-v13';
   const OFFLINE_PACK_ASSETS = [
     './',
     './index.html',
@@ -15,7 +15,7 @@
     `./app.js?v=${APP_BUILD_VERSION}`,
     './manifest.json',
     './icon.svg',
-    './data/test-bank.js',
+    `./data/test-bank.js?v=${APP_BUILD_VERSION}`,
     './data/curriculum-data.js',
     './data/band-7k-8k.js',
     './data/band-8k-10k.js',
@@ -126,8 +126,40 @@
   const LEVELS = [];
   const ALL_WORDS = [];
   const WORD_MAP = new Map();
+  const WORD_TEXT_MAP = new Map();
+  const DIAG_BANK_MAP = new Map();
   const WORDS_BY_LEVEL = { 'lvl-1': [], 'lvl-2': [], 'lvl-3': [], 'lvl-4': [], 'lvl-5': [], 'lvl-6': [] };
   const CHAPTER_MAP = new Map();
+
+  function lookupWordEntryByText(optText, preferredWordId = null) {
+    if (preferredWordId && WORD_MAP.has(preferredWordId)) {
+      return WORD_MAP.get(preferredWordId);
+    }
+    const clean = String(optText || '').trim().toLowerCase();
+    if (!clean) return null;
+    if (WORD_TEXT_MAP.has(clean)) return WORD_TEXT_MAP.get(clean);
+
+    // Lightweight morphological fallback for legacy saved records with inflected cloze answers
+    const candidates = [];
+    if (clean.endsWith('ies') && clean.length > 4) candidates.push(clean.slice(0, -3) + 'y');
+    if (clean.endsWith('ied') && clean.length > 4) candidates.push(clean.slice(0, -3) + 'y');
+    if (clean.endsWith('ing') && clean.length > 5) {
+      const stem = clean.slice(0, -3);
+      candidates.push(stem, stem + 'e');
+      if (stem.length > 2 && stem[stem.length - 1] === stem[stem.length - 2]) candidates.push(stem.slice(0, -1));
+    }
+    if (clean.endsWith('ed') && clean.length > 4) {
+      const stem = clean.slice(0, -2);
+      candidates.push(stem, stem + 'e');
+      if (stem.length > 2 && stem[stem.length - 1] === stem[stem.length - 2]) candidates.push(stem.slice(0, -1));
+    }
+    if (clean.endsWith('es') && clean.length > 4) candidates.push(clean.slice(0, -2), clean.slice(0, -1));
+    if (clean.endsWith('s') && clean.length > 3) candidates.push(clean.slice(0, -1));
+    for (const c of candidates) {
+      if (WORD_TEXT_MAP.has(c)) return WORD_TEXT_MAP.get(c);
+    }
+    return null;
+  }
 
   function initDataBank() {
     const baseLevels = (window.LEXICON_LEVELS || []).map((lvl) => ({
@@ -166,8 +198,27 @@
           WORD_MAP.set(id, entry);
           ALL_WORDS.push(entry);
           if (WORDS_BY_LEVEL[lvl.id]) WORDS_BY_LEVEL[lvl.id].push(entry);
+
+          const baseKey = String(entry.word).trim().toLowerCase();
+          if (baseKey) WORD_TEXT_MAP.set(baseKey, entry);
         }
       }
+    }
+
+    // Secondary index for inflected cloze.answer forms (without overwriting exact base words)
+    for (const entry of ALL_WORDS) {
+      const clozeAns = entry.cloze && entry.cloze.answer ? String(entry.cloze.answer).trim().toLowerCase() : '';
+      if (clozeAns && !WORD_TEXT_MAP.has(clozeAns)) {
+        WORD_TEXT_MAP.set(clozeAns, entry);
+      }
+    }
+
+    // Index 40-item diagnostic bank for deferred & historical review lookups
+    const diagBank = window.DIAGNOSTIC_TEST_BANK || window.VOCAB_TEST_BANK || [];
+    for (const q of diagBank) {
+      if (!q) continue;
+      if (q.id) DIAG_BANK_MAP.set(q.id, q);
+      if (q.word) DIAG_BANK_MAP.set(String(q.word).trim().toLowerCase(), q);
     }
 
     const brandSub = $('brandSubText');
@@ -774,17 +825,20 @@
       const key = candText.toLowerCase();
       if (!used.has(key) && /^[a-zA-Z-]+$/.test(candText)) {
         used.add(key);
-        distractors.push(candText);
+        distractors.push({ text: candText, wordId: cand.id, isAns: false });
       }
     }
-    const options = shuffle([answerWord, ...distractors]);
-    const answerIdx = options.indexOf(answerWord);
+    const optionItems = shuffle([{ text: answerWord, wordId: entry.id, isAns: true }, ...distractors]);
+    const options = optionItems.map((o) => o.text);
+    const optionWordIds = optionItems.map((o) => o.wordId);
+    const answerIdx = optionItems.findIndex((o) => o.isAns);
     return {
       wordId: entry.id,
       qtype: 'mcq',
       stem,
       zhCue,
       options,
+      optionWordIds,
       answerIdx,
       answer: answerWord
     };
@@ -815,16 +869,53 @@
 
   // ==================== DEFERRED FULL EXPLANATION RENDERER (ntu-english-arena spec + Lexicon depth) ====================
   function renderDeferredReviewCard(item, idx) {
+    const letters = ['A', 'B', 'C', 'D'];
+
     // Support Diagnostic items as well as Lexicon Word items
     if (item.isDiag) {
-      const letters = ['A', 'B', 'C', 'D'];
-      const optsHtml = `<div class="review-opts">${item.options.map((opt, i) => {
+      const diagRef = (item.diagId && DIAG_BANK_MAP.get(item.diagId))
+        || DIAG_BANK_MAP.get(String(item.word || '').trim().toLowerCase())
+        || null;
+      const ipaText = item.ipa || (diagRef && diagRef.ipa) || '';
+      const posText = item.pos || (diagRef && diagRef.pos) || '';
+      const contextZh = item.contextZh || (diagRef && diagRef.contextZh) || '';
+      const noteText = item.note || item.collocation || (diagRef && diagRef.note) || '';
+
+      const optsHtml = `<div class="review-opts">${(item.options || []).map((opt, i) => {
         const isAns = i === item.answerIdx;
         const isChosenWrong = i === item.chosenIdx && !isAns;
-        const cls = isAns ? 'is-correct' : (isChosenWrong ? 'is-wrong' : '');
-        const tag = isAns ? '（正解）' : (isChosenWrong ? '（你的選擇）' : '');
-        return `<div class="review-opt ${cls}">(${letters[i]}) ${escapeHtml(opt)}${tag}</div>`;
+        const cls = isAns ? 'is-correct' : (isChosenWrong ? 'is-wrong' : 'is-distractor');
+        const statusPill = isAns
+          ? '<span class="review-opt-tag is-correct">正解</span>'
+          : (isChosenWrong
+            ? '<span class="review-opt-tag is-wrong">你的選擇</span>'
+            : '<span class="review-opt-tag">錯誤選項</span>');
+
+        let explainText = Array.isArray(item.optionExplains) ? item.optionExplains[i] : '';
+        if (!explainText && diagRef && Array.isArray(diagRef.options) && Array.isArray(diagRef.optionNotes)) {
+          const origIdx = diagRef.options.indexOf(opt);
+          if (origIdx >= 0 && diagRef.optionNotes[origIdx]) explainText = diagRef.optionNotes[origIdx];
+        }
+        if (!explainText) {
+          explainText = isAns
+            ? `正解：符合 ${item.word} 在本句中的語意。`
+            : `誤選項：與 ${item.word} 的詞義及本句語境不符。`;
+        }
+
+        return `
+          <div class="review-opt ${cls}">
+            <div class="review-opt-head">
+              <div class="review-opt-main">
+                <span class="review-opt-letter">(${letters[i] || i + 1})</span>
+                <strong class="review-opt-word">${escapeHtml(opt)}</strong>
+              </div>
+              <div class="review-opt-actions">${statusPill}</div>
+            </div>
+            <div class="review-opt-detail">${escapeHtml(explainText)}</div>
+          </div>
+        `;
       }).join('')}</div>`;
+
       const statusLabel = item.isCorrect ? '正確' : (item.skipped ? '誠實跳過' : '錯誤');
       const statusCls = item.isCorrect ? 'badge-matcha' : 'badge-shu';
       return `
@@ -837,11 +928,16 @@
             </div>
           </div>
           <div style="color:var(--text);">${escapeHtml(item.context || '')}</div>
+          ${contextZh ? `<div class="stem-trans">翻譯：${escapeHtml(contextZh)}</div>` : ''}
           ${optsHtml}
           <div class="explain-word-head">
-            <div><span class="explain-word-title">${escapeHtml(item.word)}</span> <span class="explain-pos">${escapeHtml(item.pos || '')}</span></div>
+            <div class="row-wrap" style="gap:6px; align-items:baseline;">
+              <span class="explain-word-title">${escapeHtml(item.word)}</span>
+              ${ipaText ? `<span class="explain-ipa">${escapeHtml(ipaText)}</span>` : ''}
+              ${posText ? `<span class="explain-pos">${escapeHtml(posText)}</span>` : ''}
+            </div>
           </div>
-          ${item.collocation ? `<div class="explain-nuance">常見搭配：${escapeHtml(item.collocation)}</div>` : ''}
+          ${noteText ? `<div class="explain-nuance"><strong>用法與搭配：</strong>${escapeHtml(noteText)}</div>` : ''}
         </div>
       `;
     }
@@ -850,23 +946,78 @@
     if (!entry) return '';
     const statusLabel = item.isCorrect ? '正確' : (item.unanswered ? '未作答' : '錯誤');
     const statusCls = item.isCorrect ? 'badge-matcha' : 'badge-shu';
+    const targetZh = item.zhCue || (entry.cloze && entry.cloze.zh) || entry.zh;
 
     let answerCompareHtml = '';
     if (item.qtype === 'mcq' && Array.isArray(item.options)) {
-      const letters = ['A', 'B', 'C', 'D'];
       answerCompareHtml = `<div class="review-opts">${item.options.map((opt, i) => {
         const isAns = i === item.answerIdx;
         const isChosenWrong = i === item.chosenIdx && !isAns;
-        const cls = isAns ? 'is-correct' : (isChosenWrong ? 'is-wrong' : '');
-        const tag = isAns ? '（正解）' : (isChosenWrong ? '（你的選擇）' : '');
-        return `<div class="review-opt ${cls}">(${letters[i]}) ${escapeHtml(opt)}${tag}</div>`;
+        const cls = isAns ? 'is-correct' : (isChosenWrong ? 'is-wrong' : 'is-distractor');
+        const statusPill = isAns
+          ? '<span class="review-opt-tag is-correct">正解</span>'
+          : (isChosenWrong
+            ? '<span class="review-opt-tag is-wrong">你的選擇</span>'
+            : '<span class="review-opt-tag">錯誤選項</span>');
+
+        const optWordId = Array.isArray(item.optionWordIds) ? item.optionWordIds[i] : null;
+        const optEntry = isAns ? entry : lookupWordEntryByText(opt, optWordId);
+        const speakTarget = optEntry ? optEntry.word : opt;
+        const showLemma = optEntry && optEntry.word.toLowerCase() !== String(opt || '').trim().toLowerCase();
+
+        let detailHtml = '';
+        if (isAns) {
+          detailHtml = `<div class="review-opt-detail"><strong>${escapeHtml(entry.zh)}</strong><span class="review-opt-en"> — 符合本題語境，詳見下方完整解析</span></div>`;
+        } else if (optEntry) {
+          const colloc0 = Array.isArray(optEntry.collocations) && optEntry.collocations[0] ? optEntry.collocations[0] : null;
+          const posDiffNote = (optEntry.pos && entry.pos && optEntry.pos !== entry.pos)
+            ? `（詞性為 ${escapeHtml(optEntry.pos)}，本題正解為 ${escapeHtml(entry.pos)}）`
+            : '';
+          const whyLine = isChosenWrong
+            ? `<div class="review-opt-why is-wrong-why">誤選解析：此字意指「${escapeHtml(optEntry.zh)}」${posDiffNote}，與題幹語意「${escapeHtml(targetZh)}」不符。</div>`
+            : `<div class="review-opt-why">${colloc0 ? `常見搭配：<strong>${escapeHtml(colloc0.phrase)}</strong>（${escapeHtml(colloc0.zh)}）· ` : ''}語意與本題語境不符${posDiffNote}。</div>`;
+
+          detailHtml = `
+            <div class="review-opt-detail">
+              <div class="review-opt-meaning">
+                <strong>${escapeHtml(optEntry.zh)}</strong>${optEntry.en ? `<span class="review-opt-en"> — ${escapeHtml(optEntry.en)}</span>` : ''}
+              </div>
+              ${whyLine}
+            </div>
+          `;
+        } else {
+          detailHtml = `<div class="review-opt-detail"><div class="review-opt-why">此干擾選項語意與本題語境不符。</div></div>`;
+        }
+
+        return `
+          <div class="review-opt ${cls}">
+            <div class="review-opt-head">
+              <div class="review-opt-main">
+                <span class="review-opt-letter">(${letters[i] || i + 1})</span>
+                <strong class="review-opt-word">${escapeHtml(opt)}</strong>
+                ${showLemma ? `<span class="review-opt-lemma">原形 ${escapeHtml(optEntry.word)}</span>` : ''}
+                ${optEntry && optEntry.pos ? `<span class="review-opt-pos">${escapeHtml(optEntry.pos)}</span>` : ''}
+                ${optEntry && optEntry.ipa ? `<span class="review-opt-ipa">${escapeHtml(optEntry.ipa)}</span>` : ''}
+              </div>
+              <div class="review-opt-actions">
+                ${!isAns ? `<button class="speak-mini-btn review-opt-speak" data-speak-word="${escapeHtml(speakTarget)}" type="button" title="播放此選項發音">${SPEAKER_SVG}</button>` : ''}
+                ${statusPill}
+              </div>
+            </div>
+            ${detailHtml}
+          </div>
+        `;
       }).join('')}</div>`;
     } else {
       const typed = (item.typed || '').trim();
+      const typedEntry = (!item.isCorrect && typed) ? lookupWordEntryByText(typed) : null;
+      const typedHintHtml = (typedEntry && typedEntry.id !== entry.id)
+        ? `<div class="review-opt-detail">你拼成了另一個單字：<strong>${escapeHtml(typedEntry.word)}</strong> <span class="review-opt-pos">${escapeHtml(typedEntry.pos || '')}</span> — ${escapeHtml(typedEntry.zh)}</div>`
+        : '';
       answerCompareHtml = `
         <div class="spell-compare">
-          <div class="review-opt is-correct">正確拼字：${escapeHtml(item.answer || entry.word)}</div>
-          ${!item.isCorrect ? `<div class="review-opt is-wrong">你的作答：${escapeHtml(typed || '（未作答）')}</div>` : ''}
+          <div class="review-opt is-correct">正確拼字：<strong>${escapeHtml(item.answer || entry.word)}</strong></div>
+          ${!item.isCorrect ? `<div class="review-opt is-wrong"><div>你的作答：<strong>${escapeHtml(typed || '（未作答）')}</strong></div>${typedHintHtml}</div>` : ''}
         </div>
       `;
     }
@@ -889,7 +1040,7 @@
           </div>
         </div>
         <div style="color:var(--text);">${formatBlankSentence(item.stem || (entry.cloze && entry.cloze.sentence) || '')}</div>
-        <div class="stem-trans">翻譯：${escapeHtml(item.zhCue || (entry.cloze && entry.cloze.zh) || entry.zh)}</div>
+        <div class="stem-trans">翻譯：${escapeHtml(targetZh)}</div>
         ${answerCompareHtml}
         <div class="explain-word-head">
           <div class="row-wrap" style="gap:6px; align-items:baseline;">
@@ -1840,6 +1991,7 @@
           stem: a.stem,
           zhCue: a.zhCue,
           options: a.options || null,
+          optionWordIds: a.optionWordIds || null,
           answerIdx: a.answerIdx ?? null,
           chosenIdx: a.chosenIdx ?? null,
           answer: a.answer,
@@ -2525,7 +2677,7 @@
   }
 
   function startDiagnosticQuiz(count) {
-    const bank = window.DIAGNOSTIC_TEST_BANK || [];
+    const bank = window.DIAGNOSTIC_TEST_BANK || window.VOCAB_TEST_BANK || [];
     if (!bank.length) { showToast('診斷題庫載入失敗'); return; }
     let items = [];
     if (count >= 40) {
@@ -2538,17 +2690,27 @@
       }
     }
     const specs = items.map((q) => {
-      const indexed = q.options.map((text, i) => ({ text, isAns: i === q.answer }));
+      const notes = Array.isArray(q.optionNotes) ? q.optionNotes : [];
+      const indexed = q.options.map((text, i) => ({
+        text,
+        explain: notes[i] || '',
+        isAns: i === q.answer
+      }));
       const shuffled = shuffle(indexed);
       return {
         isDiag: true,
+        diagId: q.id || '',
         qtype: 'mcq',
         band: q.band,
         word: q.word,
+        ipa: q.ipa || '', // ONLY shown AFTER finishing in deferred review!
         pos: q.pos, // ONLY shown AFTER finishing in deferred review!
         context: q.context,
-        collocation: q.collocation,
+        contextZh: q.contextZh || '', // ONLY shown AFTER finishing in deferred review!
+        note: q.note || q.collocation || '',
+        collocation: q.note || q.collocation || '',
         options: shuffled.map((x) => x.text),
+        optionExplains: shuffled.map((x) => x.explain),
         answerIdx: shuffled.findIndex((x) => x.isAns)
       };
     });

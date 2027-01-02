@@ -1,5 +1,5 @@
-const CACHE_NAME = 'lexicon-arena-v12';
-const ASSET_VER = '2027.01.02-v12';
+const CACHE_NAME = 'lexicon-arena-v13';
+const ASSET_VER = '2027.01.02-v13';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -7,6 +7,7 @@ const CORE_ASSETS = [
   `./themes.js?v=${ASSET_VER}`,
   `./firebase-service.js?v=${ASSET_VER}`,
   `./app.js?v=${ASSET_VER}`,
+  `./data/test-bank.js?v=${ASSET_VER}`,
   './manifest.json',
   './icon.svg'
 ];
