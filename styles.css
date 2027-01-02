@@ -838,12 +838,15 @@ button, a, input, select, textarea {
 }
 
 .blank-focus {
-  background: var(--shu-soft);
-  color: var(--shu);
-  border-bottom: 1.5px solid var(--shu);
-  padding: 0 4px;
-  border-radius: 3px;
-  font-weight: 700;
+  display: inline-block;
+  min-width: 4.5em;
+  margin: 0 3px;
+  padding: 0 2px;
+  background: transparent;
+  color: inherit;
+  border-bottom: 1.8px solid currentColor;
+  line-height: 1.05;
+  vertical-align: baseline;
 }
 
 .seg-btn {

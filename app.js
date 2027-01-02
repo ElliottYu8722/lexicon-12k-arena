@@ -4,7 +4,7 @@
 
   const $ = (id) => document.getElementById(id);
 
-  const APP_BUILD_VERSION = '2027.01.02-v9';
+  const APP_BUILD_VERSION = '2027.01.02-v10';
 
   const STORAGE_KEYS = {
     user: 'lexicon_arena_user_v1',
@@ -56,7 +56,7 @@
   }
 
   function formatBlankSentence(sentence) {
-    return escapeHtml(sentence || '').replace(/_{3,}/g, '<span class="blank-focus">_____</span>');
+    return escapeHtml(sentence || '').replace(/_{3,}/g, '<span class="blank-focus" aria-label="空格">&nbsp;</span>');
   }
 
   function shuffle(arr) {

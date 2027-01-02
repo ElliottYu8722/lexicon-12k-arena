@@ -1,5 +1,5 @@
-const CACHE_NAME = 'lexicon-arena-v9';
-const ASSET_VER = '2027.01.02-v9';
+const CACHE_NAME = 'lexicon-arena-v10';
+const ASSET_VER = '2027.01.02-v10';
 const CORE_ASSETS = [
   './',
   './index.html',

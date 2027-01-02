@@ -1,5 +1,5 @@
 {
-  "version": "2027.01.02-v9",
-  "cache": "lexicon-arena-v9",
-  "notes": "修復 PWA 儲存並更新按鈕遭 1 小時 HTTP 快取卡住重複跳出的問題，全面改為 no-cache 驗證、資源版號與快取清除重載"
+  "version": "2027.01.02-v10",
+  "cache": "lexicon-arena-v10",
+  "notes": "測驗與對戰題幹空格改為純淨單底線（移除紅底），視覺更沉穩護眼"
 }
