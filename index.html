@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=2027.01.02-v11" />
+  <link rel="stylesheet" href="styles.css?v=2027.01.02-v12" />
 </head>
 <body>
   <!-- Hand-drawn Theme Backdrop Art Layer -->
@@ -41,6 +41,11 @@
           <span id="cloudStatusDot" class="status-dot" title="雲端連線狀態"></span>
           <span id="topUserSeal" class="hanko-seal sm">詞</span>
           <span id="topUserName">設定</span>
+        </button>
+        <button id="friendsModalBtn" class="icon-chip friends-chip" type="button" aria-label="我的好友" title="查看與新增好友">
+          <svg class="svg-icon" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          <span>好友</span>
+          <span id="topFriendsCount" class="friends-count-pill hidden">0</span>
         </button>
       </div>
     </header>
@@ -569,13 +574,13 @@
         </div>
       </section>
 
-      <!-- ==================== TAB 4: RECORDS (戰績與排行) ==================== -->
-      <section id="view-records" class="view" aria-label="戰績與排行">
+      <!-- ==================== TAB 4: RECORDS (戰績與紀錄) ==================== -->
+      <section id="view-records" class="view" aria-label="戰績與紀錄">
         <div class="stack-md">
           <div class="page-head">
             <div>
               <h2 class="section-title">戰績與紀錄</h2>
-              <p class="body-muted">對戰履歷、測驗紀錄與雲端積分榜</p>
+              <p class="body-muted">對戰履歷與自主測驗回顧</p>
             </div>
             <button id="openSettingsFromRecordsBtn" class="btn btn-secondary btn-sm" type="button">個人設定</button>
           </div>
@@ -595,10 +600,9 @@
             </div>
           </div>
 
-          <div class="seg-group" id="recordsSubTabs">
+          <div class="seg-group seg-group-2" id="recordsSubTabs">
             <button class="seg-btn active" data-rtab="battle" type="button">對戰紀錄</button>
             <button class="seg-btn" data-rtab="quiz" type="button">測驗紀錄</button>
-            <button class="seg-btn" data-rtab="rank" type="button">雲端排行</button>
           </div>
 
           <div id="records-battle" class="surface-card stack-sm">
@@ -618,16 +622,6 @@
             </div>
             <div id="quizHistoryList" class="stack-sm">
               <p class="body-muted">尚無測驗紀錄，完成一次自主測驗或單字量診斷後即會自動保存。</p>
-            </div>
-          </div>
-
-          <div id="records-rank" class="surface-card stack-sm hidden">
-            <div class="row-between">
-              <h3 class="card-heading" style="margin:0;">雲端積分榜</h3>
-              <button id="refreshLeaderboardBtn" class="btn btn-secondary btn-sm" type="button">重新整理</button>
-            </div>
-            <div id="leaderboardList" class="stack-sm">
-              <p class="body-muted">載入中…</p>
             </div>
           </div>
         </div>
@@ -752,6 +746,14 @@
         <label class="field-label">6 碼好友代碼（可公開分享給朋友加好友）</label>
         <div id="settingsMyCode" class="code-display" style="font-size:24px; padding:11px;">------</div>
         <button id="settingsCopyCodeBtn" class="btn btn-outline" type="button">複製 6 碼好友代碼</button>
+      </div>
+
+      <div class="stack-xs">
+        <label class="field-label" for="settingsAddFriendInput">輸入好友 6 碼代碼加好友</label>
+        <div class="row-between" style="gap: 8px;">
+          <input id="settingsAddFriendInput" class="text-input code-input" type="text" maxlength="6" placeholder="輸入對方 6 碼好友代碼" />
+          <button id="settingsAddFriendBtn" class="btn btn-primary" style="width: 96px; flex-shrink: 0;" type="button">加入</button>
+        </div>
       </div>
 
       <details class="inline-drawer">
@@ -886,6 +888,45 @@
     </div>
   </div>
 
+  <!-- ==================== FRIENDS MODAL (TOP-RIGHT QUICK ENTRY) ==================== -->
+  <div id="friendsModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="friendsModalTitle">
+    <div class="modal-card stack-md" style="max-width: 480px;">
+      <div class="row-between">
+        <div>
+          <div class="eyebrow">FRIENDS ROSTER</div>
+          <div class="row-wrap" style="gap:8px; align-items:center; margin-top:3px;">
+            <h2 id="friendsModalTitle" style="margin:0; font-family:var(--font-serif); font-size:20px;">我的好友</h2>
+            <span id="friendsModalCountBadge" class="badge badge-accent">0 位</span>
+          </div>
+        </div>
+        <button id="closeFriendsModalBtn" class="btn btn-secondary btn-sm" type="button">關閉</button>
+      </div>
+
+      <div class="friends-code-bar">
+        <div style="min-width:0;">
+          <div class="body-muted" style="font-size:11.5px;">我的 6 碼好友代碼</div>
+          <strong id="friendsModalMyCode" class="friends-code-val">------</strong>
+        </div>
+        <button id="friendsModalCopyCodeBtn" class="btn btn-outline btn-sm" type="button">複製代碼</button>
+      </div>
+
+      <div class="stack-xs">
+        <label class="field-label" for="friendsModalAddInput">輸入 6 碼好友代碼新增好友</label>
+        <div class="row-between" style="gap: 8px;">
+          <input id="friendsModalAddInput" class="text-input code-input" type="text" maxlength="6" placeholder="輸入好友 6 碼代碼" />
+          <button id="friendsModalAddBtn" class="btn btn-primary" style="width: 96px; flex-shrink: 0;" type="button">加入</button>
+        </div>
+      </div>
+
+      <div class="stack-xs">
+        <div class="field-label" style="margin:0;">好友列表</div>
+        <div id="friendsModalList" class="stack-xs">
+          <p class="body-muted">尚未新增好友。複製好友碼傳給朋友，或在上方輸入對方代碼加入。</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
   <!-- Firebase Compat SDK & Hosting Auto-Init (zero hardcoded API keys in repo) -->
@@ -901,8 +942,8 @@
   <script src="data/band-7k-10k-generated.js"></script>
 
   <!-- Themes, Cloud & App Logic -->
-  <script src="themes.js?v=2027.01.02-v11"></script>
-  <script src="firebase-service.js?v=2027.01.02-v11"></script>
-  <script src="app.js?v=2027.01.02-v11"></script>
+  <script src="themes.js?v=2027.01.02-v12"></script>
+  <script src="firebase-service.js?v=2027.01.02-v12"></script>
+  <script src="app.js?v=2027.01.02-v12"></script>
 </body>
 </html>

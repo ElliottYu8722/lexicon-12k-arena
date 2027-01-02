@@ -4,8 +4,8 @@
 
   const $ = (id) => document.getElementById(id);
 
-  const APP_BUILD_VERSION = '2027.01.02-v11';
-  const OFFLINE_CACHE_NAME = 'lexicon-arena-v11';
+  const APP_BUILD_VERSION = '2027.01.02-v12';
+  const OFFLINE_CACHE_NAME = 'lexicon-arena-v12';
   const OFFLINE_PACK_ASSETS = [
     './',
     './index.html',
@@ -511,9 +511,13 @@
   }
 
   function applyRecordsSubTabUI(target) {
-    state.recordsSubTab = target;
-    $('recordsSubTabs').querySelectorAll('.seg-btn').forEach((x) => x.classList.toggle('active', x.dataset.rtab === target));
-    ['battle', 'quiz', 'rank'].forEach((k) => $('records-' + k).classList.toggle('hidden', k !== target));
+    const safeTarget = target === 'quiz' ? 'quiz' : 'battle';
+    state.recordsSubTab = safeTarget;
+    $('recordsSubTabs').querySelectorAll('.seg-btn').forEach((x) => x.classList.toggle('active', x.dataset.rtab === safeTarget));
+    ['battle', 'quiz'].forEach((k) => {
+      const panel = $('records-' + k);
+      if (panel) panel.classList.toggle('hidden', k !== safeTarget);
+    });
   }
 
   function applySavedNavState(saved, shouldScroll = true) {
@@ -522,7 +526,8 @@
     try {
       if (['battle', 'study', 'quiz', 'records'].includes(saved.mainTab)) state.mainTab = saved.mainTab;
       if (['vocab', 'chapters', 'bookmarks', 'mistakes'].includes(saved.studySubTab)) state.studySubTab = saved.studySubTab;
-      if (['battle', 'quiz', 'rank'].includes(saved.recordsSubTab)) state.recordsSubTab = saved.recordsSubTab;
+      if (['battle', 'quiz'].includes(saved.recordsSubTab)) state.recordsSubTab = saved.recordsSubTab;
+      else state.recordsSubTab = 'battle';
       if (saved.vocabLevel) state.vocabLevel = saved.vocabLevel;
       if (typeof saved.vocabSearch === 'string') state.vocabSearch = saved.vocabSearch;
       if (typeof saved.vocabMask === 'boolean') state.vocabMask = saved.vocabMask;
@@ -1174,6 +1179,15 @@
       if (state.user && state.user.code) copyText(state.user.code, `已複製 6 碼好友代碼：${state.user.code}`);
     });
 
+    if ($('settingsAddFriendBtn') && $('settingsAddFriendInput')) {
+      $('settingsAddFriendBtn').addEventListener('click', () => handleAddFriendByInput($('settingsAddFriendInput')));
+      $('settingsAddFriendInput').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') handleAddFriendByInput($('settingsAddFriendInput'));
+      });
+    }
+
+    initFriendsModal();
+
     $('settingsCopyBackupBtn').addEventListener('click', () => {
       if (state.user && state.user.backupCode) copyText(state.user.backupCode, '已複製 8 碼私密備份碼');
     });
@@ -1261,10 +1275,22 @@
   }
 
   // ==================== TAB 1: BATTLE (PVP + FRIENDS + AI) ====================
-  function renderFriendsList() {
-    const box = $('friendsListContainer');
+  async function handleAddFriendByInput(inputEl) {
+    if (!state.user) { $('loginModal').classList.remove('hidden'); return; }
+    const raw = inputEl ? inputEl.value.trim() : '';
+    try {
+      const f = await ArenaCloud.addFriendByCode(state.user, raw);
+      if (inputEl) inputEl.value = '';
+      showToast(`已加入好友：${f.name}`);
+    } catch (err) {
+      showToast(err.message || '加入好友失敗');
+    }
+  }
+
+  function renderFriendsIntoContainer(box, emptyHint) {
+    if (!box) return;
     if (!state.friends.length) {
-      box.innerHTML = `<p class="body-muted">尚未新增好友。點擊上方「複製好友碼」傳給朋友，或輸入對方代碼加入。</p>`;
+      box.innerHTML = `<p class="body-muted">${emptyHint}</p>`;
       return;
     }
     box.innerHTML = state.friends.map((f) => `
@@ -1292,6 +1318,71 @@
         await ArenaCloud.removeFriend(state.user.uid, btn.dataset.rmFriend);
         showToast('已移除好友');
       });
+    });
+  }
+
+  function renderFriendsList() {
+    const count = state.friends.length;
+    const topBadge = $('topFriendsCount');
+    if (topBadge) {
+      topBadge.textContent = String(count);
+      topBadge.classList.toggle('hidden', count === 0);
+    }
+    const modalBadge = $('friendsModalCountBadge');
+    if (modalBadge) modalBadge.textContent = `${count} 位`;
+    const modalCode = $('friendsModalMyCode');
+    if (modalCode) modalCode.textContent = (state.user && state.user.code) ? state.user.code : '------';
+
+    renderFriendsIntoContainer(
+      $('friendsListContainer'),
+      '尚未新增好友。點擊上方「複製好友碼」傳給朋友，或輸入對方代碼加入。'
+    );
+    renderFriendsIntoContainer(
+      $('friendsModalList'),
+      '尚未新增好友。複製好友碼傳給朋友，或在上方輸入對方代碼加入。'
+    );
+  }
+
+  function openFriendsModal() {
+    if (!state.user) {
+      $('loginModal').classList.remove('hidden');
+      return;
+    }
+    renderFriendsList();
+    const modal = $('friendsModal');
+    if (modal) modal.classList.remove('hidden');
+  }
+
+  function initFriendsModal() {
+    const openBtn = $('friendsModalBtn');
+    const modal = $('friendsModal');
+    const closeBtn = $('closeFriendsModalBtn');
+    const copyBtn = $('friendsModalCopyCodeBtn');
+    const addInput = $('friendsModalAddInput');
+    const addBtn = $('friendsModalAddBtn');
+
+    if (openBtn) openBtn.addEventListener('click', openFriendsModal);
+    if (closeBtn && modal) closeBtn.addEventListener('click', () => modal.classList.add('hidden'));
+    if (modal) {
+      modal.addEventListener('click', (e) => {
+        if (e.target === modal) modal.classList.add('hidden');
+      });
+    }
+    if (copyBtn) {
+      copyBtn.addEventListener('click', () => {
+        if (state.user && state.user.code) copyText(state.user.code, `已複製 6 碼好友代碼：${state.user.code}`);
+      });
+    }
+    if (addBtn && addInput) {
+      addBtn.addEventListener('click', () => handleAddFriendByInput(addInput));
+      addInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') handleAddFriendByInput(addInput);
+      });
+    }
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && modal && !modal.classList.contains('hidden')) {
+        modal.classList.add('hidden');
+      }
     });
   }
 
@@ -1368,6 +1459,8 @@
   }
 
   async function inviteFriendToBattle(uid, name) {
+    if ($('friendsModal')) $('friendsModal').classList.add('hidden');
+    if (state.mainTab !== 'battle') switchMainTab('battle');
     await createPvpRoom({ uid, name });
   }
 
@@ -1855,16 +1948,9 @@
       copyText(state.user.code, `已複製我的 6 碼好友碼：${state.user.code}`);
     });
 
-    $('addFriendBtn').addEventListener('click', async () => {
-      if (!state.user) { $('loginModal').classList.remove('hidden'); return; }
-      const raw = $('addFriendCodeInput').value.trim();
-      try {
-        const f = await ArenaCloud.addFriendByCode(state.user, raw);
-        $('addFriendCodeInput').value = '';
-        showToast(`已加入好友：${f.name}`);
-      } catch (err) {
-        showToast(err.message || '加入好友失敗');
-      }
+    $('addFriendBtn').addEventListener('click', () => handleAddFriendByInput($('addFriendCodeInput')));
+    $('addFriendCodeInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') handleAddFriendByInput($('addFriendCodeInput'));
     });
 
     $('copyRoomLinkBtn').addEventListener('click', () => {
@@ -2752,10 +2838,9 @@
 
   async function refreshRecordsTab() {
     const uid = state.user ? state.user.uid : 'guest';
-    const [matches, quizzes, lb] = await Promise.all([
+    const [matches, quizzes] = await Promise.all([
       ArenaCloud.fetchHistory(uid),
-      ArenaCloud.fetchQuizHistory(uid),
-      ArenaCloud.fetchLeaderboard()
+      ArenaCloud.fetchQuizHistory(uid)
     ]);
 
     state.battleHistory = matches || [];
@@ -2833,25 +2918,6 @@
         });
       });
     }
-
-    const lbBox = $('leaderboardList');
-    if (!lb || !lb.length) {
-      lbBox.innerHTML = `<p class="body-muted">尚無排行資料，完成第一場對戰即可上榜！</p>`;
-    } else {
-      lbBox.innerHTML = lb.map((p, i) => `
-        <div class="friend-row">
-          <div class="row-wrap" style="gap:10px; align-items:center;">
-            <strong style="width:22px; text-align:center; color:var(--accent-text);">#${i + 1}</strong>
-            <span class="hanko-seal sm">${escapeHtml(p.seal || '詞')}</span>
-            <div>
-              <div style="font-weight:600; font-size:14px;">${escapeHtml(p.name || '玩家')}</div>
-              <div class="body-muted" style="font-size:11.5px;">${p.wins || 0} 勝 / ${p.matches || 0} 場 · 最高 ${p.bestScore || 0} 分</div>
-            </div>
-          </div>
-          <strong>${(p.totalPoints || 0).toLocaleString()} pts</strong>
-        </div>
-      `).join('');
-    }
   }
 
   function initRecordsSubTabs() {
@@ -2861,7 +2927,6 @@
         saveNavState(true);
       });
     });
-    $('refreshLeaderboardBtn').addEventListener('click', refreshRecordsTab);
     $('closeHistoryReviewBtn').addEventListener('click', () => $('historyReviewModal').classList.add('hidden'));
     $('historyReviewModal').addEventListener('click', (e) => {
       if (e.target === $('historyReviewModal')) $('historyReviewModal').classList.add('hidden');

@@ -2446,8 +2446,62 @@ button, a, input, select, textarea {
   height: 16px;
 }
 
+.friends-chip {
+  padding: 0 9px;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.friends-chip .svg-icon {
+  width: 15px;
+  height: 15px;
+  color: var(--accent-text);
+}
+
+.friends-count-pill {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: 11px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.friends-code-bar {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+}
+
+.friends-code-val {
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 18px;
+  letter-spacing: 0.14em;
+  color: var(--accent-text);
+}
+
 @media (max-width: 420px) {
+  .topbar { padding-left: 12px; padding-right: 12px; gap: 6px; }
+  .brand { gap: 7px; }
+  .brand-seal { width: 28px; height: 28px; font-size: 12.5px; }
+  .brand-title { font-size: 13.5px; letter-spacing: 0.01em; }
   .brand-sub { display: none; }
-  .theme-chip { padding: 0 8px; }
+  .topbar-actions { gap: 5px; }
+  .icon-chip { height: 32px; font-size: 11.5px; }
+  .theme-chip { padding: 0 7px; max-width: 78px; }
+  .user-pill { padding: 0 7px; max-width: 82px; gap: 4px; }
+  .friends-chip { padding: 0 7px; gap: 4px; }
   .update-float-wrap { right: 10px; }
 }
