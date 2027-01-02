@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=2027.01.02-v10" />
+  <link rel="stylesheet" href="styles.css?v=2027.01.02-v11" />
 </head>
 <body>
   <!-- Hand-drawn Theme Backdrop Art Layer -->
@@ -49,8 +49,8 @@
       <!-- ==================== LIVE FRIEND CHALLENGE INVITE BANNER ==================== -->
       <div id="liveInviteBanner" class="invite-banner hidden"></div>
 
-      <!-- ==================== TAB 1: BATTLE (對戰專區) ==================== -->
-      <section id="view-battle" class="view active" aria-label="對戰專區">
+      <!-- ==================== TAB 3: BATTLE (對戰專區) ==================== -->
+      <section id="view-battle" class="view" aria-label="對戰專區">
         <div id="battle-setup" class="stack-md">
           <div class="page-head">
             <div>
@@ -303,12 +303,20 @@
         </div>
       </section>
 
-      <!-- ==================== TAB 2: STUDY (學習專區) ==================== -->
-      <section id="view-study" class="view" aria-label="學習專區">
+      <!-- ==================== TAB 1: STUDY (學習專區) ==================== -->
+      <section id="view-study" class="view active" aria-label="學習專區">
         <div class="stack-md">
-          <div class="page-head">
-            <div>
-              <h2 class="section-title">自主研習</h2>
+          <div class="page-head study-page-head">
+            <div class="study-head-title-wrap">
+              <div class="study-title-row">
+                <h2 class="section-title">自主研習</h2>
+                <button id="offlineDownloadBtn" class="icon-chip sm-chip offline-chip" type="button" title="下載完整 12,190 字離線詞庫，無網路也能學習、測驗與 AI 對戰">
+                  <span id="offlineBtnIcon" class="offline-btn-icon" aria-hidden="true">
+                    <svg class="svg-icon" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                  </span>
+                  <span id="offlineBtnLabel">離線下載</span>
+                </button>
+              </div>
               <p class="body-muted" id="vocabMasteredStat">已熟記 0 / 0</p>
             </div>
             <div class="study-quick-tools">
@@ -629,17 +637,17 @@
     <!-- ==================== BOTTOM NAVIGATION ==================== -->
     <nav class="bottom-nav" aria-label="主導覽列">
       <div class="bottom-nav-inner">
-        <button class="nav-btn active" data-tab="battle" type="button">
-          <svg class="svg-icon" viewBox="0 0 24 24"><path d="M14.5 17.5L3 6V3h3l11.5 11.5"/><path d="M13 19l6-6"/><path d="M16 16l4 4"/><path d="M19 21l2-2"/><path d="M14.5 6.5L18 3h3v3l-3.5 3.5"/></svg>
-          <span>對戰</span>
-        </button>
-        <button class="nav-btn" data-tab="study" type="button">
+        <button class="nav-btn active" data-tab="study" type="button">
           <svg class="svg-icon" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
           <span>學習</span>
         </button>
         <button class="nav-btn" data-tab="quiz" type="button">
           <svg class="svg-icon" viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
           <span>測驗</span>
+        </button>
+        <button class="nav-btn" data-tab="battle" type="button">
+          <svg class="svg-icon" viewBox="0 0 24 24"><path d="M14.5 17.5L3 6V3h3l11.5 11.5"/><path d="M13 19l6-6"/><path d="M16 16l4 4"/><path d="M19 21l2-2"/><path d="M14.5 6.5L18 3h3v3l-3.5 3.5"/></svg>
+          <span>對戰</span>
         </button>
         <button class="nav-btn" data-tab="records" type="button">
           <svg class="svg-icon" viewBox="0 0 24 24"><path d="M18 20V10"/><path d="M12 20V4"/><path d="M6 20v-6"/></svg>
@@ -893,8 +901,8 @@
   <script src="data/band-7k-10k-generated.js"></script>
 
   <!-- Themes, Cloud & App Logic -->
-  <script src="themes.js?v=2027.01.02-v10"></script>
-  <script src="firebase-service.js?v=2027.01.02-v10"></script>
-  <script src="app.js?v=2027.01.02-v10"></script>
+  <script src="themes.js?v=2027.01.02-v11"></script>
+  <script src="firebase-service.js?v=2027.01.02-v11"></script>
+  <script src="app.js?v=2027.01.02-v11"></script>
 </body>
 </html>

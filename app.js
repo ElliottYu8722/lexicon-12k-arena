@@ -4,7 +4,23 @@
 
   const $ = (id) => document.getElementById(id);
 
-  const APP_BUILD_VERSION = '2027.01.02-v10';
+  const APP_BUILD_VERSION = '2027.01.02-v11';
+  const OFFLINE_CACHE_NAME = 'lexicon-arena-v11';
+  const OFFLINE_PACK_ASSETS = [
+    './',
+    './index.html',
+    `./styles.css?v=${APP_BUILD_VERSION}`,
+    `./themes.js?v=${APP_BUILD_VERSION}`,
+    `./firebase-service.js?v=${APP_BUILD_VERSION}`,
+    `./app.js?v=${APP_BUILD_VERSION}`,
+    './manifest.json',
+    './icon.svg',
+    './data/test-bank.js',
+    './data/curriculum-data.js',
+    './data/band-7k-8k.js',
+    './data/band-8k-10k.js',
+    './data/band-7k-10k-generated.js'
+  ];
 
   const STORAGE_KEYS = {
     user: 'lexicon_arena_user_v1',
@@ -169,7 +185,7 @@
     lastEstimate: safeJsonGet(STORAGE_KEYS.lastEstimate, null),
 
     // Navigation & Reading Memory
-    mainTab: 'battle',
+    mainTab: 'study',
     studySubTab: 'vocab',
     recordsSubTab: 'battle',
     openLevelAccordions: ['lvl-1'],
@@ -402,7 +418,7 @@
       if (state.studySubTab === 'mistakes') return `study:mistakes:${state.mistakeLevel}`;
     }
     if (state.mainTab === 'records') return `records:${state.recordsSubTab}`;
-    return state.mainTab || 'battle';
+    return state.mainTab || 'study';
   }
 
   function buildNavStateSnapshot() {
@@ -3090,6 +3106,137 @@
     }, 15 * 60 * 1000);
   }
 
+  // ==================== OFFLINE VOCABULARY PACK DOWNLOADER ====================
+  let offlineDownloading = false;
+  let offlineReady = false;
+
+  const OFFLINE_ICONS = {
+    download: '<svg class="svg-icon" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>',
+    spinner: '<svg class="svg-icon" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>',
+    ready: '<svg class="svg-icon" viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>'
+  };
+
+  function setOfflineBtnUI(mode, labelText) {
+    const btn = $('offlineDownloadBtn');
+    const icon = $('offlineBtnIcon');
+    const lbl = $('offlineBtnLabel');
+    if (!btn) return;
+    btn.classList.toggle('is-downloading', mode === 'downloading');
+    btn.classList.toggle('is-offline-ready', mode === 'ready');
+    btn.disabled = mode === 'downloading';
+    if (icon) icon.innerHTML = OFFLINE_ICONS[mode === 'downloading' ? 'spinner' : (mode === 'ready' ? 'ready' : 'download')];
+    if (lbl) lbl.textContent = labelText;
+  }
+
+  async function checkOfflinePackStatus() {
+    if (!('caches' in window)) return false;
+    try {
+      const cache = await caches.open(OFFLINE_CACHE_NAME);
+      const matches = await Promise.all(
+        OFFLINE_PACK_ASSETS.map((asset) => cache.match(asset, { ignoreSearch: false }).then((r) => r || cache.match(asset, { ignoreSearch: true })))
+      );
+      offlineReady = matches.every(Boolean);
+      if (offlineReady) {
+        setOfflineBtnUI('ready', '已離線');
+      } else {
+        setOfflineBtnUI('idle', '離線下載');
+      }
+      return offlineReady;
+    } catch {
+      return false;
+    }
+  }
+
+  async function fetchAndCacheWithProgress(cache, asset, onFraction) {
+    const res = await fetch(new Request(asset, { cache: 'reload' }));
+    if (!res || !res.ok) throw new Error('HTTP ' + (res ? res.status : 'ERR') + ' for ' + asset);
+
+    const contentLength = Number(res.headers.get('content-length') || 0);
+    if (contentLength > 200000 && res.body && res.body.getReader) {
+      const reader = res.body.getReader();
+      const chunks = [];
+      let received = 0;
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (value) {
+          chunks.push(value);
+          received += value.byteLength;
+          if (onFraction) onFraction(Math.min(1, received / contentLength));
+        }
+      }
+      const ctype = res.headers.get('content-type') || 'application/javascript; charset=utf-8';
+      const blob = new Blob(chunks, { type: ctype });
+      const cleanRes = new Response(blob, {
+        status: 200,
+        statusText: 'OK',
+        headers: new Headers({ 'Content-Type': ctype })
+      });
+      await cache.put(asset, cleanRes);
+    } else {
+      await cache.put(asset, res.clone());
+      if (onFraction) onFraction(1);
+    }
+  }
+
+  async function downloadOfflinePack() {
+    if (offlineDownloading) return;
+    if (!('caches' in window)) {
+      showToast('此瀏覽器環境不支援離線快取儲存');
+      return;
+    }
+    if (navigator.onLine === false) {
+      showToast(offlineReady
+        ? `目前已有完整離線詞庫（${ALL_WORDS.length.toLocaleString()} 字），離線可直接學習與測驗`
+        : '目前處於離線狀態，請先連上網路再下載離線詞庫');
+      return;
+    }
+
+    offlineDownloading = true;
+    const wasReady = offlineReady;
+    setOfflineBtnUI('downloading', '下載中 0%');
+
+    try {
+      const cache = await caches.open(OFFLINE_CACHE_NAME);
+      // Weight the large 23MB generated vocab file as 70% of progress, remaining 12 files as 30%
+      const smallAssets = OFFLINE_PACK_ASSETS.filter((a) => !a.includes('band-7k-10k-generated.js'));
+      const bigAsset = OFFLINE_PACK_ASSETS.find((a) => a.includes('band-7k-10k-generated.js'));
+
+      let doneSmall = 0;
+      for (const asset of smallAssets) {
+        await fetchAndCacheWithProgress(cache, asset);
+        doneSmall++;
+        const pct = Math.round((doneSmall / smallAssets.length) * 30);
+        setOfflineBtnUI('downloading', `下載中 ${pct}%`);
+      }
+
+      if (bigAsset) {
+        await fetchAndCacheWithProgress(cache, bigAsset, (frac) => {
+          const pct = Math.min(99, 30 + Math.round(frac * 70));
+          setOfflineBtnUI('downloading', `下載中 ${pct}%`);
+        });
+      }
+
+      offlineReady = true;
+      setOfflineBtnUI('ready', '已離線');
+      showToast(wasReady
+        ? `離線詞庫已更新完成（${ALL_WORDS.length.toLocaleString()} 字）`
+        : `離線詞庫已下載完成（${ALL_WORDS.length.toLocaleString()} 字），無網路也能學習、測驗與 AI 對戰`);
+    } catch (err) {
+      console.warn('Offline pack download failed:', err);
+      setOfflineBtnUI(offlineReady ? 'ready' : 'idle', offlineReady ? '已離線' : '離線下載');
+      showToast('離線下載未完成，請確認網路連線後再試一次');
+    } finally {
+      offlineDownloading = false;
+    }
+  }
+
+  function initOfflineDownload() {
+    const btn = $('offlineDownloadBtn');
+    if (btn) btn.addEventListener('click', downloadOfflinePack);
+    checkOfflinePackStatus();
+  }
+
   // ==================== BOOTSTRAP ====================
   document.addEventListener('DOMContentLoaded', () => {
     initDataBank();
@@ -3113,5 +3260,6 @@
 
     initAuth();
     initPwaUpdater();
+    initOfflineDownload();
   });
 })();

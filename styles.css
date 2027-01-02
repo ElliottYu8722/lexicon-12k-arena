@@ -1847,6 +1847,52 @@ button, a, input, select, textarea {
   height: 15px;
 }
 
+.study-page-head {
+  flex-wrap: wrap;
+  row-gap: 8px;
+}
+
+.study-head-title-wrap {
+  min-width: 0;
+}
+
+.study-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.offline-chip {
+  height: 28px;
+  padding: 0 9px;
+  font-size: 11.5px;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.offline-btn-icon {
+  display: inline-flex;
+  align-items: center;
+}
+
+.offline-chip.is-downloading {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  cursor: wait;
+}
+
+.offline-chip.is-downloading .svg-icon {
+  animation: spinIcon 1s linear infinite;
+}
+
+.offline-chip.is-offline-ready {
+  background: var(--matcha-soft);
+  border-color: var(--matcha-border);
+  color: var(--matcha);
+}
+
 .study-quick-tools {
   display: flex;
   align-items: center;
