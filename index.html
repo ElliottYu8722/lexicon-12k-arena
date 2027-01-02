@@ -825,6 +825,59 @@
     </div>
   </div>
 
+  <!-- ==================== CHAPTER QUIZ MODE MODAL ==================== -->
+  <div id="chapterQuizModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="chapterQuizModalTitle">
+    <div class="modal-card stack-md" style="max-width: 440px;">
+      <div class="row-between">
+        <div>
+          <div class="eyebrow">CHAPTER QUIZ</div>
+          <h2 id="chapterQuizModalTitle" style="margin:3px 0 0; font-family:var(--font-serif); font-size:20px;">選擇測驗題型</h2>
+        </div>
+        <button id="closeChapterQuizModalBtn" class="btn btn-secondary btn-sm" type="button">取消</button>
+      </div>
+      <div id="chapterQuizModalInfo" class="chapter-quiz-info"></div>
+      <div class="quiz-mode-list" id="chapterQuizModeList">
+        <button class="quiz-mode-option" data-ch-qtype="mcq" type="button">
+          <span class="quiz-mode-icon" aria-hidden="true">
+            <svg class="svg-icon" viewBox="0 0 24 24"><circle cx="5" cy="7" r="1.5"/><line x1="10" y1="7" x2="20" y2="7"/><circle cx="5" cy="12" r="1.5"/><line x1="10" y1="12" x2="20" y2="12"/><circle cx="5" cy="17" r="1.5"/><line x1="10" y1="17" x2="20" y2="17"/></svg>
+          </span>
+          <span class="quiz-mode-body">
+            <strong>語境選擇（4 選 1）</strong>
+            <small>依英文例句語境，從四個選項選出最精準單字</small>
+          </span>
+          <span class="quiz-mode-arrow" aria-hidden="true">
+            <svg class="svg-icon" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
+          </span>
+        </button>
+        <button class="quiz-mode-option" data-ch-qtype="spell" type="button">
+          <span class="quiz-mode-icon" aria-hidden="true">
+            <svg class="svg-icon" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+          </span>
+          <span class="quiz-mode-body">
+            <strong>頭尾拼字填空</strong>
+            <small>依語境句與中文提示，完整拼出目標英文單字</small>
+          </span>
+          <span class="quiz-mode-arrow" aria-hidden="true">
+            <svg class="svg-icon" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
+          </span>
+        </button>
+        <button class="quiz-mode-option" data-ch-qtype="mixed" type="button">
+          <span class="quiz-mode-icon" aria-hidden="true">
+            <svg class="svg-icon" viewBox="0 0 24 24"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+          </span>
+          <span class="quiz-mode-body">
+            <strong>綜合混合</strong>
+            <small>交替測驗語境選擇與頭尾拼字，全面檢核記憶</small>
+          </span>
+          <span class="quiz-mode-arrow" aria-hidden="true">
+            <svg class="svg-icon" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
+          </span>
+        </button>
+      </div>
+      <p class="body-muted" style="font-size:12px; margin:0; text-align:center;">全程隱藏詞性・全部作答完成後統一公佈詳解與搭配詞</p>
+    </div>
+  </div>
+
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
   <!-- Firebase Compat SDK & Hosting Auto-Init (zero hardcoded API keys in repo) -->

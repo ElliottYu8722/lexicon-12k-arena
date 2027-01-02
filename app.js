@@ -4,7 +4,7 @@
 
   const $ = (id) => document.getElementById(id);
 
-  const APP_BUILD_VERSION = '2026.12.29-v7';
+  const APP_BUILD_VERSION = '2027.01.02-v8';
 
   const STORAGE_KEYS = {
     user: 'lexicon_arena_user_v1',
@@ -2302,13 +2302,66 @@
       saveNavState(true);
     });
 
-    $('quizThisChapterBtn').addEventListener('click', () => {
+    const openChapterQuizModal = () => {
       if (!state.activeChapterId) return;
       const ch = CHAPTER_MAP.get(state.activeChapterId);
-      const specs = generateChapterQuestionSpecs(state.activeChapterId, 'mixed');
-      if (!specs.length) return;
+      if (!ch) return;
+      const count = (ch.words || []).length;
+      if (!count) {
+        showToast('本章節目前沒有可測驗的單字');
+        return;
+      }
+      const infoEl = $('chapterQuizModalInfo');
+      if (infoEl) {
+        infoEl.innerHTML = `
+          <strong>Ch ${escapeHtml(ch.code)} · ${escapeHtml(ch.title)}</strong>
+          <span class="badge badge-accent" style="flex-shrink:0;">共 ${count} 題</span>
+        `;
+      }
+      const modal = $('chapterQuizModal');
+      if (modal) modal.classList.remove('hidden');
+    };
+
+    const closeChapterQuizModal = () => {
+      const modal = $('chapterQuizModal');
+      if (modal) modal.classList.add('hidden');
+    };
+
+    const startActiveChapterQuiz = (qtypeMode) => {
+      if (!state.activeChapterId) return;
+      const ch = CHAPTER_MAP.get(state.activeChapterId);
+      if (!ch) return;
+      const specs = generateChapterQuestionSpecs(state.activeChapterId, qtypeMode);
+      closeChapterQuizModal();
+      if (!specs.length) {
+        showToast('本章節目前沒有可測驗的單字');
+        return;
+      }
+      const modeLabel = qtypeMode === 'mcq' ? '選擇' : (qtypeMode === 'spell' ? '拼字' : '混合');
       switchMainTab('quiz');
-      startQuizSession(specs, `章節測驗 · Ch ${ch.code} ${ch.title}`, 'custom');
+      startQuizSession(specs, `章節測驗（${modeLabel}）· Ch ${ch.code} ${ch.title}`, 'custom');
+    };
+
+    $('quizThisChapterBtn').addEventListener('click', openChapterQuizModal);
+
+    if ($('closeChapterQuizModalBtn')) {
+      $('closeChapterQuizModalBtn').addEventListener('click', closeChapterQuizModal);
+    }
+    if ($('chapterQuizModal')) {
+      $('chapterQuizModal').addEventListener('click', (e) => {
+        if (e.target === $('chapterQuizModal')) closeChapterQuizModal();
+      });
+    }
+    if ($('chapterQuizModeList')) {
+      $('chapterQuizModeList').querySelectorAll('[data-ch-qtype]').forEach((btn) => {
+        btn.addEventListener('click', () => startActiveChapterQuiz(btn.dataset.chQtype || 'mixed'));
+      });
+    }
+    document.addEventListener('keydown', (e) => {
+      const modal = $('chapterQuizModal');
+      if (e.key === 'Escape' && modal && !modal.classList.contains('hidden')) {
+        closeChapterQuizModal();
+      }
     });
 
     $('bookmarkLevelChips').querySelectorAll('.chip').forEach((c) => {
